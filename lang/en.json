@@ -21,5 +21,7 @@
   "FQCOMBAT.TurnTimerDurationSettingHint": "How long a player's turn lasts before the timer hands over to the next combatant. A new duration applies to the turn under way, not just the next one.",
   "FQCOMBAT.TurnTimerLabel": "Time left",
   "FQCOMBAT.TurnTimerPaused": "Time left (paused)",
-  "FQCOMBAT.TurnTimerExpired": "{name} runs out of time: turn handed over"
+  "FQCOMBAT.TurnTimerExpired": "{name} runs out of time: turn handed over",
+  "FQCOMBAT.AwardXpSetting": "Experience from defeated creatures",
+  "FQCOMBAT.AwardXpSettingHint": "When the fight ends, the experience of every creature brought to 0 hit points during it is split between the player characters still in the fight. Each creature counts once, for the experience of its challenge rating; a summoned minion awards nothing, and neither does a creature killed outside the fight. The split happens when the GM ends the combat, and the dnd5e system posts the details in chat. Off by default."
 }

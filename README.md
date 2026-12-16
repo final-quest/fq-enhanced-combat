@@ -7,9 +7,9 @@ This module is the home of the combat features that grew inside the
 dnd5e rather than to Final Quest. Moved here, they can be used at any dnd5e
 table, without the Final Quest card battle system.
 
-> **Status: three features, all off by default.** Death saving throws and
-> automatic initiative came over from the FQ Card Engine; the turn timer was
-> written here. Features land one at a time — see [RELEASE.md](RELEASE.md) for
+> **Status: four features, all off by default.** Death saving throws and
+> automatic initiative came over from the FQ Card Engine; the turn timer and the
+> experience awarded for defeated creatures were written here. Features land one at a time — see [RELEASE.md](RELEASE.md) for
 > what each version adds.
 
 ## Requirements
@@ -40,6 +40,7 @@ changes how a fight is run, so it has to be the GM's explicit choice.
 | Roll Initiative | world | off | Rolls initiative for every combatant that still lacks it when one joins the fight. |
 | Turn timer | world | off | Counts down the turn of every combatant owned by a player and hands over to the next combatant when the time runs out. |
 | Turn duration (seconds) | world | 60 | How long a player's turn lasts. A new duration applies to the turn under way. |
+| Experience from defeated creatures | world | off | Every creature brought to 0 hit points during a fight pays the experience of its challenge rating into a pool held by the combat, and ending the fight splits that pool between the player characters still in it. Summoned minions award nothing. |
 | Debug logs | client | off | Writes the module's debug messages to the browser console. |
 
 The turn timer shows its countdown in the combat tracker, the same for everyone:

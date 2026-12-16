@@ -1,4 +1,9 @@
 Update 3.0.2:
+    Feat:
+        - "Experience from defeated creatures" setting: every creature brought to 0 hit points during a fight pays the experience of its challenge rating into a pool held by the combat, and ending the fight splits that pool between the player characters still in it, through the dnd5e award application
+        - The pool is filled at the moment of the fall and not at the end of the fight: a creature at 0 hit points leaves the combat, so a sum made on the remaining combatants would see none of the monsters killed
+        - Each creature counts once, by its token: thirty unlinked goblins are thirty victories, a corpse taking further damage is not a new one, and a summoned minion is never one
+        - Off by default, and independent of the death saving throws setting
     Fix:
         - Automatic initiative no longer rolls once per combatant: adding a whole group of tokens to the encounter in one go now triggers a single roll pass, which serves every combatant that still needs an initiative
         - No more dice thrown twice for the same combatant: roll passes are serialised, so two overlapping passes can no longer roll the same initiative, and a combatant that joins while the dice are rolling is picked up by the pass in progress

@@ -1,5 +1,6 @@
 import {I18N, MODULE_ID} from "../core/constants.js";
 import {DEATH_SAVE_SETTING, DELETE_NPC_TOKEN_SETTING} from "../domain/death-save.js";
+import {AWARD_XP_SETTING} from "../domain/experience.js";
 import {ROLL_INITIATIVE_SETTING} from "../domain/initiative.js";
 import TurnTimer, {TURN_TIMER_DURATION_SETTING, TURN_TIMER_SETTING} from "../domain/turn-timer.js";
 
@@ -74,6 +75,17 @@ export function registerSettings() {
         // La nouvelle durée vaut pour le tour en cours, et non pour le suivant :
         // le MJ qui rallonge les tours le fait pour celui qui s'étire sous ses yeux.
         onChange: () => TurnTimer.rearmForGM()
+    });
+
+    game.settings.register(MODULE_ID, AWARD_XP_SETTING, {
+        name: game.i18n.localize(`${I18N}.AwardXpSetting`),
+        hint: game.i18n.localize(`${I18N}.AwardXpSettingHint`),
+        scope: "world",
+        config: true,
+        type: Boolean,
+        // Désactivée par défaut : verser l'expérience d'office change la façon de
+        // faire progresser la table, ce doit être un choix explicite du MJ.
+        default: false
     });
 
     game.settings.register(MODULE_ID, "Debug", {

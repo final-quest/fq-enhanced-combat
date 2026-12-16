@@ -1,4 +1,5 @@
 import DeathSave from "../domain/death-save.js";
+import Experience from "../domain/experience.js";
 import Initiative from "../domain/initiative.js";
 import TurnTimer from "../domain/turn-timer.js";
 import {isLocalUserFirstActiveGM} from "../core/utils/gm.utils.js";
@@ -113,4 +114,44 @@ Hooks.on("deleteCombat", function (_combat, _options, _userId) {
  */
 Hooks.on("createCombatant", function (combatant, _data, _options) {
     Initiative.onCombatantCreated(combatant);
+});
+
+/**
+ * Chute d'une créature : son expérience rejoint la cagnotte du combat, sans
+ * attendre la fin de celui-ci. Voir `domain/experience.js` pour la raison — une
+ * créature à 0 point de vie quitte le combat, et une somme faite à la fin sur les
+ * combattants restants ne verrait plus aucun des monstres abattus.
+ *
+ * Handler distinct de celui des jets de mort, bien que branché sur le même hook :
+ * les deux fonctionnalités s'activent séparément, et l'expérience doit être
+ * relevée même quand la mort automatique est éteinte.
+ *
+ * Le réglage et la nature de la créature sont lus avant le garde du MJ : un coup
+ * porté qui ne tue personne — c'est-à-dire presque tous — ne doit pas faire
+ * parler l'avertissement « aucun MJ connecté ».
+ */
+Hooks.on("dnd5e.damageActor", function (actor, _changes, _update, _userId) {
+    if (!Experience.isEnabled() || !Experience.isAwardable(actor)) {
+        return;
+    }
+    if (!isLocalUserFirstActiveGM()) {
+        return;
+    }
+    Experience.collect(actor);
+});
+
+/**
+ * Fin du combat : la cagnotte est partagée entre les personnages qui y figurent.
+ *
+ * Le combat est supprimé, mais le document passé au hook garde ses drapeaux en
+ * mémoire — c'est là que la cagnotte est lue, et rien n'y est réécrit.
+ */
+Hooks.on("deleteCombat", function (combat, _options, _userId) {
+    if (!Experience.isEnabled()) {
+        return;
+    }
+    if (!isLocalUserFirstActiveGM()) {
+        return;
+    }
+    Experience.payout(combat);
 });

@@ -21,5 +21,7 @@
   "FQCOMBAT.TurnTimerDurationSettingHint": "Le temps dont dispose un joueur avant que le timer ne passe la main au combattant suivant. Une nouvelle durée vaut pour le tour en cours, et pas seulement pour le suivant.",
   "FQCOMBAT.TurnTimerLabel": "Temps restant",
   "FQCOMBAT.TurnTimerPaused": "Temps restant (en pause)",
-  "FQCOMBAT.TurnTimerExpired": "{name} a épuisé son temps : la main passe"
+  "FQCOMBAT.TurnTimerExpired": "{name} a épuisé son temps : la main passe",
+  "FQCOMBAT.AwardXpSetting": "Expérience des créatures vaincues",
+  "FQCOMBAT.AwardXpSettingHint": "À la fin du combat, l'expérience des créatures tombées à 0 point de vie pendant celui-ci est partagée entre les personnages joueurs qui y figurent encore. Chaque créature compte une fois, pour l'expérience de son facteur de puissance ; un sbire invoqué ne rapporte rien, pas plus qu'une créature abattue hors du combat. Le partage a lieu quand le MJ met fin au combat, et le système dnd5e en publie le détail dans le chat. Désactivé par défaut."
 }

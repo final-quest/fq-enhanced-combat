@@ -2,6 +2,7 @@ import {beforeEach, describe, expect, it, vi} from "vitest";
 import {registerSettings} from "../../src/config/register-settings.js";
 import {I18N, MODULE_ID} from "../../src/core/constants.js";
 import {DEATH_SAVE_SETTING, DELETE_NPC_TOKEN_SETTING} from "../../src/domain/death-save.js";
+import {AWARD_XP_SETTING} from "../../src/domain/experience.js";
 import TurnTimer, {TURN_TIMER_DURATION_SETTING, TURN_TIMER_SETTING} from "../../src/domain/turn-timer.js";
 
 /**
@@ -42,13 +43,13 @@ describe("registerSettings", () => {
 
         expect(keys).toEqual(expect.arrayContaining([
             "Debug", DEATH_SAVE_SETTING, DELETE_NPC_TOKEN_SETTING, "RollInitiative",
-            TURN_TIMER_SETTING, TURN_TIMER_DURATION_SETTING]));
+            TURN_TIMER_SETTING, TURN_TIMER_DURATION_SETTING, AWARD_XP_SETTING]));
         expect(new Set(keys).size).toBe(keys.length);
     });
 
     it("localise le libellé et l'aide de chaque réglage", () => {
         for (const suffix of ["Debug", "DeathSave", "DeleteNpcToken", "RollInitiative",
-            "TurnTimer", "TurnTimerDuration"]) {
+            "TurnTimer", "TurnTimerDuration", "AwardXp"]) {
             expect(game.i18n.localize).toHaveBeenCalledWith(`${I18N}.${suffix}Setting`);
             expect(game.i18n.localize).toHaveBeenCalledWith(`${I18N}.${suffix}SettingHint`);
         }
@@ -68,6 +69,7 @@ describe("registerSettings", () => {
         expect(optionsOf("RollInitiative").scope).toBe("world");
         expect(optionsOf(TURN_TIMER_SETTING).scope).toBe("world");
         expect(optionsOf(TURN_TIMER_DURATION_SETTING).scope).toBe("world");
+        expect(optionsOf(AWARD_XP_SETTING).scope).toBe("world");
     });
 
     it("laisse les automatismes de combat désactivés par défaut", () => {
@@ -76,6 +78,7 @@ describe("registerSettings", () => {
         expect(optionsOf(DELETE_NPC_TOKEN_SETTING).default).toBe(false);
         expect(optionsOf("RollInitiative").default).toBe(false);
         expect(optionsOf(TURN_TIMER_SETTING).default).toBe(false);
+        expect(optionsOf(AWARD_XP_SETTING).default).toBe(false);
     });
 
     it("propose une durée de tour bornée, pour qu'aucun tour ne soit injouable", () => {
