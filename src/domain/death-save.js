@@ -157,9 +157,10 @@ export default class DeathSave {
      * dégâts, sans attendre que son tour revienne.
      *
      * Un PNJ, sbire compris, quitte le combat tout de suite : son jeton part selon
-     * la règle du début de tour. Un PERSONNAGE garde ses jets de sauvegarde — ils
-     * appartiennent au début de ses tours — mais perd celui qu'il jouait : tomber à
-     * terre interrompt son tour, et seulement le sien.
+     * la règle du début de tour — et le sbire, qui porte lui aussi le type
+     * `character`, se reconnaît à son estampille d'invocation. Un PERSONNAGE garde
+     * ses jets de sauvegarde — ils appartiennent au début de ses tours — mais perd
+     * celui qu'il jouait : tomber à terre interrompt son tour, et seulement le sien.
      *
      * @param {Actor}  actor    - L'acteur qui vient d'encaisser les dégâts.
      * @param {Combat} [combat] - Le combat en cours.
@@ -170,7 +171,10 @@ export default class DeathSave {
         if (!DeathSave.isEnabled() || !DeathSave.isDown(actor)) {
             return false;
         }
-        return actor.type === "character"
+        // Un sbire est un acteur de type `character` dans Final Quest : seule
+        // l'estampille d'invocation le distingue d'un personnage joueur. Sans cette
+        // lecture, il attendrait le début de son tour pour se dissiper.
+        return actor.type === "character" && !DeathSave.isMinion(actor)
             ? DeathSave.passDownedTurn(combat, actor)
             : DeathSave.withdraw(combat, actor);
     }

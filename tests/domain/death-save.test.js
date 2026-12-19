@@ -389,6 +389,21 @@ describe("DeathSave.resolveDamage — la chute à 0 point de vie sous les dégâ
         await vi.waitFor(() => expect(combat.token.delete).toHaveBeenCalled());
     });
 
+    it("dissipe le sbire de type personnage sans attendre son tour", async () => {
+        // Les sbires de Final Quest sont des acteurs `character` : sans l'estampille
+        // d'invocation pour les distinguer, ils passeraient pour des personnages et
+        // resteraient en jeu jusqu'au début de leur tour.
+        const actor = makeActor({hp: 0, type: "character", minion: true});
+        const combat = makeCombat(actor);
+        giveTurnToSomeoneElse(combat);
+
+        expect(DeathSave.resolveDamage(actor, combat)).toBe(true);
+        const downed = combat.combatants[0];
+        await vi.waitFor(() => expect(downed.delete).toHaveBeenCalled());
+        expect(combat.token.delete).toHaveBeenCalled();
+        expect(actor.rollDeathSave).not.toHaveBeenCalled();
+    });
+
     it("passe la main avant de retirer le PNJ qui tombe pendant son propre tour", async () => {
         // Le retrait du combattant courant décale l'ordre sans annonce de tour :
         // la main doit passer d'abord.
