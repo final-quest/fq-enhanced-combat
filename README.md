@@ -53,6 +53,13 @@ character turned against the table counts as an enemy. The screen reaches every
 client without a socket — the outcome travels in the combat deletion options —
 and it is always dismissable, by the veil, its button or the escape key.
 
+Leaving the screen calls the `fqEnhancedCombat.leaveOutcomeScreen` hook with
+the outcome, once the veil is gone, so another module can take over — FQ Arcades
+reopens its overview after a defeat. The same name is given by
+`game.modules.get("fq-enhanced-combat").api.encounterOutcome.leaveHook`, which
+also exposes `outcomeOfDeletion(options)` to read the outcome of a
+`deleteCombat`, `dismissScreen()` and the `OUTCOME` names.
+
 The turn timer shows its countdown in the combat tracker, the same for everyone:
 the first active GM writes the turn's deadline to a combat flag, and every client
 reads it — so a player who reloads mid-turn sees the real time left, not a fresh

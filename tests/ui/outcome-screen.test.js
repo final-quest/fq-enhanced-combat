@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it} from "vitest";
-import OutcomeScreen, {OUTCOME_CLASS} from "../../src/ui/outcome-screen.js";
+import OutcomeScreen, {LEAVE_HOOK, OUTCOME_CLASS} from "../../src/ui/outcome-screen.js";
 import {OUTCOME} from "../../src/domain/encounter-outcome.js";
 
 /**
@@ -60,6 +60,10 @@ function press(key) {
 beforeEach(() => {
     document.body.innerHTML = "";
     OutcomeScreen.release = null;
+    OutcomeScreen.outcome = null;
+    // `Hooks` est posé une fois pour toutes par `tests/setup.js` (zone 1) : ses
+    // compteurs d'appels, eux, doivent repartir de zéro à chaque test.
+    Hooks.callAll.mockClear();
 });
 
 afterEach(() => {
@@ -167,5 +171,64 @@ describe("OutcomeScreen, renvoi de l'écran", () => {
 
     it("se renvoie sans broncher quand il n'y a rien à renvoyer", () => {
         expect(() => OutcomeScreen.dismiss()).not.toThrow();
+    });
+});
+
+describe("OutcomeScreen, le hook de sortie", () => {
+
+    it("annonce l'issue quittée", () => {
+        OutcomeScreen.show(OUTCOME.DEFEAT);
+        OutcomeScreen.dismiss();
+
+        expect(Hooks.callAll).toHaveBeenCalledWith(LEAVE_HOOK, OUTCOME.DEFEAT);
+    });
+
+    it("part une seule fois, quelle que soit la façon de quitter l'écran", () => {
+        OutcomeScreen.show(OUTCOME.VICTORY).click();
+        expect(Hooks.callAll).toHaveBeenCalledTimes(1);
+        expect(Hooks.callAll).toHaveBeenCalledWith(LEAVE_HOOK, OUTCOME.VICTORY);
+
+        // Le voile est déjà parti : le renvoyer encore n'est plus une sortie.
+        OutcomeScreen.dismiss();
+        expect(Hooks.callAll).toHaveBeenCalledTimes(1);
+    });
+
+    it("part aussi par le bouton et par la touche d'échappement", () => {
+        OutcomeScreen.show(OUTCOME.DEFEAT)
+            .querySelector(`.${OUTCOME_CLASS}-dismiss`).click();
+        expect(Hooks.callAll).toHaveBeenCalledTimes(1);
+
+        OutcomeScreen.show(OUTCOME.VICTORY);
+        press("Escape");
+        expect(Hooks.callAll).toHaveBeenCalledTimes(2);
+        expect(Hooks.callAll).toHaveBeenLastCalledWith(LEAVE_HOOK, OUTCOME.VICTORY);
+    });
+
+    it("ne dit rien quand il n'y avait aucun écran à quitter", () => {
+        OutcomeScreen.dismiss();
+        expect(Hooks.callAll).not.toHaveBeenCalled();
+    });
+
+    it("retire le voile AVANT de l'annoncer", () => {
+        // Un module qui s'y branche pour ouvrir un menu doit le faire sur un écran
+        // déjà libéré, sans quoi son ouverture se jouerait derrière le voile.
+        let visible = true;
+        Hooks.callAll.mockImplementation(() => {
+            visible = Boolean(document.querySelector(`.${OUTCOME_CLASS}`));
+        });
+
+        OutcomeScreen.show(OUTCOME.DEFEAT);
+        OutcomeScreen.dismiss();
+
+        expect(visible).toBe(false);
+        Hooks.callAll.mockReset();
+    });
+
+    it("annonce l'issue de l'écran qu'un nouveau remplace", () => {
+        OutcomeScreen.show(OUTCOME.DEFEAT);
+        OutcomeScreen.show(OUTCOME.VICTORY);
+
+        expect(Hooks.callAll).toHaveBeenCalledTimes(1);
+        expect(Hooks.callAll).toHaveBeenCalledWith(LEAVE_HOOK, OUTCOME.DEFEAT);
     });
 });

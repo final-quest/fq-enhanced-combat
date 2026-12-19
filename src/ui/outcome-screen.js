@@ -10,6 +10,21 @@ import {OUTCOME} from "../domain/encounter-outcome.js";
 export const OUTCOME_CLASS = "fqec-outcome";
 
 /**
+ * Hook appelé quand l'écran de fin de rencontre est quitté, avec l'issue qu'il
+ * portait (une valeur de `OUTCOME`) en seul argument.
+ *
+ * C'est le signal que la table a fini de lire l'issue et reprend la main. Les
+ * modules qui enchaînent dessus s'y branchent plutôt que de surveiller le DOM :
+ * fq-arcades y ramène l'expédition à son menu principal.
+ *
+ * Nommé comme les hooks de dnd5e, espace de noms en tête : il voisine ceux des
+ * autres modules dans un `Hooks.on` du monde.
+ *
+ * @type {string}
+ */
+export const LEAVE_HOOK = "fqEnhancedCombat.leaveOutcomeScreen";
+
+/**
  * Les libellés de chaque issue, par leur suffixe de clé i18n. Une table plutôt
  * qu'un `if` : l'écran ne connaît des issues que leur habillage, et une
  * troisième (une fuite, une reddition) n'aurait qu'une ligne à ajouter ici.
@@ -48,6 +63,13 @@ export default class OutcomeScreen {
     static release = null;
 
     /**
+     * L'issue du voile à l'affiche, gardée pour la passer au hook de sortie : au
+     * moment où l'on quitte l'écran, il n'y a plus de DOM où la relire.
+     * @type {string|null}
+     */
+    static outcome = null;
+
+    /**
      * Affiche l'écran d'une issue, après avoir retiré celui qui serait resté.
      *
      * @param {string} outcome - Une valeur de `OUTCOME`.
@@ -65,6 +87,7 @@ export default class OutcomeScreen {
         const screen = OutcomeScreen.build(labels);
         document.body.append(screen);
         OutcomeScreen.bind(screen);
+        OutcomeScreen.outcome = outcome;
         return screen;
     }
 
@@ -134,15 +157,30 @@ export default class OutcomeScreen {
     }
 
     /**
-     * Retire l'écran et son écouteur de clavier. Sans effet s'il n'y en a pas :
-     * les trois façons de le renvoyer peuvent se suivre sur le même voile.
+     * Retire l'écran et son écouteur de clavier, puis annonce par
+     * {@link LEAVE_HOOK} que l'issue a été quittée.
+     *
+     * Le hook part APRÈS le retrait du voile, et seulement si un voile était bien
+     * là : un module qui s'y branche pour ouvrir autre chose — un menu, une scène —
+     * doit le faire sur un écran déjà libéré, et le renvoi d'un écran absent n'est
+     * pas une sortie.
+     *
+     * Sans effet, donc, s'il n'y a rien à renvoyer : les trois façons de quitter
+     * l'écran peuvent se suivre sur le même voile.
      *
      * @returns {void}
      */
     static dismiss() {
         OutcomeScreen.release?.();
         OutcomeScreen.release = null;
-        globalThis.document?.querySelectorAll?.(`.${OUTCOME_CLASS}`)
-            ?.forEach(screen => screen.remove());
+
+        const posted = globalThis.document?.querySelectorAll?.(`.${OUTCOME_CLASS}`) ?? [];
+        posted.forEach(screen => screen.remove());
+
+        const outcome = OutcomeScreen.outcome;
+        OutcomeScreen.outcome = null;
+        if (posted.length > 0) {
+            globalThis.Hooks?.callAll?.(LEAVE_HOOK, outcome);
+        }
     }
 }

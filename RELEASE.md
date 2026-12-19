@@ -10,6 +10,9 @@ Update 3.1.0:
         - The question is asked at the moment of the fall, on dnd5e.damageActor, because the fall rules remove a defeated NPC from the fight: a side counted later would look empty whether it had been beaten or had never existed
         - The screen is rendered on every client without a socket: the outcome travels in the combat deletion options, which Foundry delivers to all of them. A combat the GM ends themselves carries none, and shows nothing
         - The screen is always dismissable — the veil, its button, the escape key — because the session carries on after it
+        - Its Close button sits in the middle of the panel, under the outcome
+        - Leaving the screen calls the fqEnhancedCombat.leaveOutcomeScreen hook with the outcome, so another module can take over: FQ Arcades reopens its overview after a defeat. The hook fires once the veil is gone, so whatever the handler opens is not left behind it
+        - The module's api gains encounterOutcome: isEnabled, outcomeOfDeletion (reads the outcome of a deleteCombat), dismissScreen, leaveHook and the OUTCOME names, so no one has to copy a string
         - Off by default, and independent of the death saving throws setting
     Fix:
         - A combatant at 0 hit points no longer hands over the turn, nor removes itself, in a combat that ended during its two-second reading delay: a GM ending the fight at that moment used to leave an error in the console. A dispelled minion still takes its token away

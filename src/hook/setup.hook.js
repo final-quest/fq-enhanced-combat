@@ -1,6 +1,8 @@
 import {MODULE_ID} from "../core/constants.js";
 import {info} from "../core/utils/log.utils.js";
 import DeathSave from "../domain/death-save.js";
+import EncounterOutcome, {OUTCOME} from "../domain/encounter-outcome.js";
+import OutcomeScreen, {LEAVE_HOOK} from "../ui/outcome-screen.js";
 import TurnTimer from "../domain/turn-timer.js";
 
 Hooks.once("setup", function () {
@@ -22,6 +24,22 @@ Hooks.once("setup", function () {
             deathSave: {
                 isEnabled: () => DeathSave.isEnabled(),
                 skipsTurn: actor => DeathSave.skipsTurn(actor)
+            },
+
+            /**
+             * Fin de rencontre. `OUTCOME` nomme les deux issues et `leaveHook`
+             * donne le nom du hook appelé quand l'écran est quitté : un module
+             * qui enchaîne dessus — fq-arcades ramène au menu principal — n'a
+             * ainsi aucune chaîne à recopier. `outcomeOfDeletion` lit l'issue
+             * dans les options d'un `deleteCombat`, pour savoir si c'est cette
+             * règle qui a mis fin au combat ou le MJ lui-même.
+             */
+            encounterOutcome: {
+                isEnabled: () => EncounterOutcome.isEnabled(),
+                outcomeOfDeletion: options => EncounterOutcome.outcomeOfDeletion(options),
+                dismissScreen: () => OutcomeScreen.dismiss(),
+                leaveHook: LEAVE_HOOK,
+                OUTCOME
             },
 
             /**

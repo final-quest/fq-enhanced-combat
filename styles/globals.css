@@ -108,8 +108,18 @@
     animation: fqec-outcome-in 600ms ease-out both;
 }
 
-/* Le panneau porte le texte ; le voile ne porte que le fond. */
+/*
+ * Le panneau porte le texte ; le voile ne porte que le fond.
+ *
+ * Colonne flex plutôt qu'un simple `text-align` : le bouton est habillé par le
+ * thème de Foundry, qui donne aux boutons une largeur pleine, et un élément de
+ * bloc étiré ne se centre pas. Posé en élément flex aligné au centre, il se
+ * réduit à son texte où qu'il soit rendu.
+ */
 .fqec-outcome-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     max-width: min(90vw, 640px);
     padding: 32px 48px;
     border-radius: 6px;
@@ -147,7 +157,11 @@
 }
 
 .fqec-outcome-dismiss {
+    /* `flex: 0 0 auto` contre l'étirement, `margin: 0 auto` centre le bouton même
+       si une feuille du thème le repasse en élément de bloc. */
+    flex: 0 0 auto;
     width: auto;
+    margin: 0 auto;
     padding: 6px 28px;
     border: 1px solid rgb(255 255 255 / 45%);
     border-radius: 4px;
