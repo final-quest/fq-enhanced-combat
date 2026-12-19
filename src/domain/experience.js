@@ -185,15 +185,30 @@ export default class Experience {
      * La file des écritures est attendue d'abord : la créature abattue juste avant
      * que le MJ ne ferme le combat doit figurer dans la cagnotte.
      *
+     * Une rencontre PERDUE ne paie rien, et la cagnotte disparaît avec le
+     * combat : personne n'a survécu pour toucher l'expérience des monstres
+     * abattus en chemin. Le cas ne se posait pas quand les personnages mouraient
+     * un à un — un mort quitte le combat et ne figure donc plus parmi les
+     * destinataires — mais la fin de rencontre automatique (voir
+     * `domain/encounter-outcome.js`) supprime le combat avec toute la table
+     * encore dedans, à terre : sans ce refus, un groupe anéanti empocherait le
+     * butin de sa propre défaite.
+     *
      * Rien n'est écrit sur le combat : il est supprimé au moment où cette méthode
      * est appelée, et ses drapeaux ne survivent qu'en mémoire.
      *
-     * @param {Combat} combat - Le combat qui s'achève.
+     * @param {Combat}  combat         - Le combat qui s'achève.
+     * @param {object}  [options]      - Les circonstances de sa fin.
+     * @param {boolean} [options.lost] - La rencontre a-t-elle été perdue ?
      *
      * @returns {Promise<boolean>} True si l'expérience a été versée.
      */
-    static async payout(combat) {
+    static async payout(combat, {lost = false} = {}) {
         await Experience.#writes;
+        if (lost) {
+            debug("expérience : rencontre perdue, la cagnotte n'est pas versée");
+            return false;
+        }
         const {pool} = Experience.pouchOf(combat);
         const destinations = Experience.destinations(combat);
         if (pool <= 0 || destinations.length === 0) {

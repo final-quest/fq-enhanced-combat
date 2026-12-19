@@ -15,6 +15,7 @@ Update 3.1.0:
         - The module's api gains encounterOutcome: isEnabled, outcomeOfDeletion (reads the outcome of a deleteCombat), dismissScreen, leaveHook and the OUTCOME names, so no one has to copy a string
         - Off by default, and independent of the death saving throws setting
     Fix:
+        - A lost encounter no longer pays experience: the defeat deleted the combat with the whole table still in it, at 0 hit points, so the system shared the pool of every monster killed on the way between characters who are out of play. The fight's end now says under what circumstances it ends, and the pool dies with the combat
         - A combatant at 0 hit points no longer hands over the turn, nor removes itself, in a combat that ended during its two-second reading delay: a GM ending the fight at that moment used to leave an error in the console. A dispelled minion still takes its token away
     Chore:
         - Version held at 3.1.0: the 3.0.3 work was never published, so this release carries its content alongside the encounter outcome above

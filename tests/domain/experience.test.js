@@ -203,6 +203,28 @@ describe("Experience", () => {
             expect(dnd5e.applications.Award.displayAwardMessages).toHaveBeenCalled();
         });
 
+        it("ne verse rien quand la rencontre a été perdue", async () => {
+            // Le groupe est anéanti : la cagnotte disparaît avec le combat, personne
+            // n'ayant survécu pour toucher le butin des monstres abattus en chemin.
+            // Avant ce refus, la fin de rencontre automatique supprimait le combat
+            // avec toute la table encore dedans, à terre, et le système partageait
+            // l'expérience entre des personnages hors-jeu.
+            const {ended} = makeEndedCombat(600);
+
+            await expect(Experience.payout(ended, {lost: true})).resolves.toBe(false);
+
+            expect(dnd5e.applications.Award.awardXP).not.toHaveBeenCalled();
+        });
+
+        it("verse quand la fin du combat n'est pas une défaite", async () => {
+            const {ended, heroes} = makeEndedCombat(600);
+
+            await expect(Experience.payout(ended, {lost: false})).resolves.toBe(true);
+
+            expect(dnd5e.applications.Award.awardXP)
+                .toHaveBeenCalledWith(600, heroes, {results: expect.any(Map)});
+        });
+
         it("ne verse rien quand la cagnotte est vide", async () => {
             const {ended} = makeEndedCombat(0);
 

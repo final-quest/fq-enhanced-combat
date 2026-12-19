@@ -1,5 +1,5 @@
 import DeathSave from "../domain/death-save.js";
-import EncounterOutcome from "../domain/encounter-outcome.js";
+import EncounterOutcome, {OUTCOME} from "../domain/encounter-outcome.js";
 import Experience from "../domain/experience.js";
 import Initiative from "../domain/initiative.js";
 import TurnTimer from "../domain/turn-timer.js";
@@ -186,13 +186,20 @@ Hooks.on("dnd5e.damageActor", function (actor, _changes, _update, _userId) {
  *
  * Le combat est supprimé, mais le document passé au hook garde ses drapeaux en
  * mémoire — c'est là que la cagnotte est lue, et rien n'y est réécrit.
+ *
+ * Sauf une rencontre PERDUE, qui ne paie rien : la défaite supprime le combat
+ * avec toute la table encore dedans, à terre, et ses personnages seraient sinon
+ * les destinataires d'un butin que personne n'a survécu pour toucher. C'est
+ * l'issue portée par les options de suppression qui le dit.
  */
-Hooks.on("deleteCombat", function (combat, _options, _userId) {
+Hooks.on("deleteCombat", function (combat, options, _userId) {
     if (!Experience.isEnabled()) {
         return;
     }
     if (!isLocalUserFirstActiveGM()) {
         return;
     }
-    Experience.payout(combat);
+    Experience.payout(combat, {
+        lost: EncounterOutcome.outcomeOfDeletion(options) === OUTCOME.DEFEAT
+    });
 });

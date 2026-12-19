@@ -41,7 +41,7 @@ changes how a fight is run, so it has to be the GM's explicit choice.
 | Roll Initiative | world | off | Rolls initiative for every combatant that still lacks it when one joins the fight. |
 | Turn timer | world | off | Counts down the turn of every combatant owned by a player and hands over to the next combatant when the time runs out. |
 | Turn duration (seconds) | world | 60 | How long a player's turn lasts. A new duration applies to the turn under way. |
-| Experience from defeated creatures | world | off | Every creature brought to 0 hit points during a fight pays the experience of its challenge rating into a pool held by the combat, and ending the fight splits that pool between the player characters still in it. Summoned minions award nothing. |
+| Experience from defeated creatures | world | off | Every creature brought to 0 hit points during a fight pays the experience of its challenge rating into a pool held by the combat, and ending the fight splits that pool between the player characters still in it. Summoned minions award nothing, and a lost encounter pays nothing at all. |
 | Automatic encounter outcome | world | off | Ends the fight as soon as one side is out of play and shows the outcome full screen to the whole table: defeat, the "Out of play" screen, when every character able to roll a death saving throw is at 0 hit points — each of them marked dead, their bodies staying on the scene; victory when every hostile creature is at 0 hit points or has already left the fight. An empty side settles nothing. |
 | Debug logs | client | off | Writes the module's debug messages to the browser console. |
 
