@@ -467,3 +467,62 @@ describe("DeathSave.resolveDamage — la chute à 0 point de vie sous les dégâ
         await vi.waitFor(() => expect(combat.nextTurn).toHaveBeenCalledTimes(1));
     });
 });
+
+describe("DeathSave — un combat qui s'achève pendant le temps de lecture", () => {
+
+    /**
+     * Fait disparaître le combat de la base, comme le ferait la fin d'une
+     * rencontre ou un MJ qui met un terme au combat.
+     *
+     * @returns {void}
+     */
+    function endTheCombat() {
+        globalThis.game.combats = {get: vi.fn(() => undefined)};
+    }
+
+    it("tient le combat pour vivant faute de pouvoir être démenti", () => {
+        // Hors d'une partie, la collection des combats n'existe pas : le document
+        // qu'on tient fait foi, sans quoi la règle se figerait dans les tests.
+        expect(DeathSave.isRunning(makeCombat(makeActor()))).toBe(true);
+        expect(DeathSave.isRunning(undefined)).toBe(false);
+        expect(DeathSave.isRunning({})).toBe(false);
+    });
+
+    it("lit la collection des combats quand elle est là", () => {
+        const combat = makeCombat(makeActor());
+        globalThis.game.combats = {get: vi.fn(id => (id === combat.id ? combat : undefined))};
+
+        expect(DeathSave.isRunning(combat)).toBe(true);
+        expect(DeathSave.isRunning({id: "disparu"})).toBe(false);
+    });
+
+    it("ne passe plus la main ni ne retire le combattant d'un combat achevé", async () => {
+        // Les deux gestes porteraient sur des documents que la base ne connaît
+        // plus : Foundry y lèverait, et le journal de la séance s'en souviendrait.
+        const actor = makeActor({hp: 0});
+        const combat = makeCombat(actor);
+
+        expect(DeathSave.resolveDamage(actor, combat)).toBe(true);
+        endTheCombat();
+
+        // Un tour de boucle d'événements : `resolveLater` diffère son travail et
+        // `DeathSave.wait` est neutralisée, si bien qu'au prochain macrotask tout ce
+        // qui devait partir est parti. Attendre moins ferait passer le test parce
+        // que rien n'a encore eu lieu.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(combat.nextTurn).not.toHaveBeenCalled();
+        expect(combat.combatant.delete).not.toHaveBeenCalled();
+    });
+
+    it("dissipe tout de même le jeton du sbire", async () => {
+        // Le combat s'arrête, mais un sbire dissipé n'a pas à rester sur la scène.
+        const actor = makeActor({hp: 0, type: "npc", minion: true});
+        const combat = makeCombat(actor);
+        endTheCombat();
+
+        expect(await DeathSave.resolveTurnStart(combat)).toBe(true);
+        await vi.waitFor(() => expect(combat.token.delete).toHaveBeenCalled());
+        expect(combat.nextTurn).not.toHaveBeenCalled();
+        expect(combat.combatant.delete).not.toHaveBeenCalled();
+    });
+});

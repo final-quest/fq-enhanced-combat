@@ -82,3 +82,100 @@
 .fqec-turn-timer.is-paused .fqec-turn-timer-bar {
     transition: none;
 }
+
+/*
+ * Écran de fin de rencontre, posé sur `document.body` par
+ * `src/ui/outcome-screen.js`.
+ *
+ * Un voile en position fixe plutôt qu'une fenêtre de Foundry : il couvre la
+ * scène entière, titre au centre, et se renvoie d'un clic.
+ *
+ * Les couleurs sont FIXES ici, contrairement au bandeau du compte à rebours :
+ * l'écran ne s'insère dans aucune interface du noyau, il la recouvre — c'est sa
+ * propre image, et elle doit être la même pour toute la table.
+ */
+.fqec-outcome {
+    position: fixed;
+    z-index: 1000;  /* au-dessus des fenêtres de Foundry (`#ui-top` plafonne à 70) */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* `inset` plutôt que les quatre côtés : le voile épouse la fenêtre. */
+    inset: 0;
+    backdrop-filter: blur(3px);
+    background: rgb(0 0 0 / 72%);
+    cursor: pointer;
+    animation: fqec-outcome-in 600ms ease-out both;
+}
+
+/* Le panneau porte le texte ; le voile ne porte que le fond. */
+.fqec-outcome-panel {
+    max-width: min(90vw, 640px);
+    padding: 32px 48px;
+    border-radius: 6px;
+    text-align: center;
+    cursor: default;
+}
+
+.fqec-outcome-title {
+    margin-bottom: 12px;
+    font-family: var(--font-h1, var(--font-primary, serif));
+    /* Au cadratin de la fenêtre : le titre doit tenir sur un téléphone comme sur
+       un écran large, sans jamais déborder du panneau. */
+    font-size: clamp(2.5rem, 9vw, 6rem);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.fqec-outcome-text {
+    margin-bottom: 24px;
+    color: rgb(255 255 255 / 85%);
+    font-size: clamp(1rem, 2.2vw, 1.25rem);
+    font-style: italic;
+}
+
+.fqec-outcome.is-defeat .fqec-outcome-title {
+    color: #e8554a;
+    text-shadow: 0 0 24px rgb(192 66 0 / 70%);
+}
+
+.fqec-outcome.is-victory .fqec-outcome-title {
+    color: #f2cf6a;
+    text-shadow: 0 0 24px rgb(242 207 106 / 55%);
+}
+
+.fqec-outcome-dismiss {
+    width: auto;
+    padding: 6px 28px;
+    border: 1px solid rgb(255 255 255 / 45%);
+    border-radius: 4px;
+    background: rgb(255 255 255 / 8%);
+    color: rgb(255 255 255 / 90%);
+    font-size: var(--font-size-14, 14px);
+    cursor: pointer;
+}
+
+.fqec-outcome-dismiss:hover {
+    border-color: rgb(255 255 255 / 80%);
+    background: rgb(255 255 255 / 18%);
+}
+
+@keyframes fqec-outcome-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* Une table peut compter un joueur que les animations incommodent : le voile
+   apparaît alors sans fondu, mais il apparaît. */
+@media (prefers-reduced-motion: reduce) {
+    .fqec-outcome {
+        animation: none;
+    }
+}

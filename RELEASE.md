@@ -1,6 +1,20 @@
 Update 3.1.0:
+    Feat:
+        - "Automatic encounter outcome" setting: the fight ends on its own as soon as one side is out of play, and the outcome is shown full screen to the whole table
+        - Defeat, the "Out of play" screen: every character able to roll a death saving throw is at 0 hit points, so no one can get back up on their own. Each of them is marked dead, overlaid on their token, and their bodies stay on the scene
+        - Victory: every hostile creature in the fight is at 0 hit points or has already left it. Nothing is written on the fallen, they are already handled by the fall rules
+        - A hostile is recognised by its token disposition and not by its actor type: a friendly NPC fighting alongside the party never keeps the encounter open, and a character turned against the table is an enemy like any other
+        - A summoned minion counts for neither side's survival: an ally still standing does not save a party that has fallen
+        - An empty side settles nothing: two monsters the GM has fight each other, or a scene played on initiative with no enemy at all, are neither lost nor won
+        - Defeat takes precedence over victory when both sides fall in the same blow: a table that is entirely down is out of play whatever became of its adversaries
+        - The question is asked at the moment of the fall, on dnd5e.damageActor, because the fall rules remove a defeated NPC from the fight: a side counted later would look empty whether it had been beaten or had never existed
+        - The screen is rendered on every client without a socket: the outcome travels in the combat deletion options, which Foundry delivers to all of them. A combat the GM ends themselves carries none, and shows nothing
+        - The screen is always dismissable — the veil, its button, the escape key — because the session carries on after it
+        - Off by default, and independent of the death saving throws setting
+    Fix:
+        - A combatant at 0 hit points no longer hands over the turn, nor removes itself, in a combat that ended during its two-second reading delay: a GM ending the fight at that moment used to leave an error in the console. A dispelled minion still takes its token away
     Chore:
-        - Version bump to 3.1.0, no change in the module itself: the 3.0.3 work was never published and its content is now carried by this release
+        - Version held at 3.1.0: the 3.0.3 work was never published, so this release carries its content alongside the encounter outcome above
         - Version following FQ Card Engine and the rest of the FQ family: every FQ module is published together on the same number
 
 Update 3.0.2:

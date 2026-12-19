@@ -1,6 +1,7 @@
 import {createInfo, createStatus, createWarning} from "../core/utils/chat.utils.js";
-import {FAIL_COLOR, I18N, MODULE_ID} from "../core/constants.js";
+import {FAIL_COLOR, I18N} from "../core/constants.js";
 import {error} from "../core/utils/log.utils.js";
+import {worldFlag} from "../core/utils/settings.utils.js";
 
 /**
  * Clé du réglage de monde qui active la résolution automatique du début de tour
@@ -21,24 +22,6 @@ export const DEATH_SAVE_SETTING = "DeathSaveOnTurnStart";
  * @type {string}
  */
 export const DELETE_NPC_TOKEN_SETTING = "DeleteNpcTokenOnDeath";
-
-/**
- * Lit un réglage booléen du monde sans jamais lever. `game.settings.get` lève sur
- * un réglage pas encore enregistré (monde en cours de chargement, suite de tests)
- * et une règle de combat ne doit pas casser un tour pour autant : à défaut de
- * réponse, elle est tenue pour désactivée.
- *
- * @param {string} key - La clé du réglage, sous le nom de ce module.
- *
- * @returns {boolean} True si le réglage vaut explicitement vrai.
- */
-function worldFlag(key) {
-    try {
-        return game.settings.get(MODULE_ID, key) === true;
-    } catch {
-        return false;
-    }
-}
 
 /**
  * Ce que devient un combattant à 0 point de vie, aux deux moments où la question
@@ -399,12 +382,38 @@ export default class DeathSave {
         }
         (async () => {
             await DeathSave.wait(DeathSave.PASS_TURN_DELAY);
-            if (handOver) {
-                await combat?.nextTurn?.();
+            // Le combat a pu s'achever pendant le temps de lecture — une rencontre
+            // tranchée, un MJ qui y met un terme : il n'y a alors plus de tour à passer
+            // ni de combattant à retirer, et s'y essayer lèverait sur des documents que
+            // la base ne connaît plus. Le jeton, lui, part quand même : un sbire
+            // dissipé n'a pas à rester sur la scène parce que le combat s'est arrêté.
+            if (DeathSave.isRunning(combat)) {
+                if (handOver) {
+                    await combat.nextTurn();
+                }
+                await combatant?.delete?.();
             }
-            await combatant?.delete?.();
             await token?.delete?.();
         })().catch(e => error("Fin du tour d'un combattant à terre", e));
+    }
+
+    /**
+     * Ce combat est-il encore en base ?
+     *
+     * Hors d'une partie — une suite de tests — la collection des combats n'existe
+     * pas : le document passé en argument fait alors foi, faute de pouvoir être
+     * démenti.
+     *
+     * @param {Combat} [combat] - Le combat inspecté.
+     *
+     * @returns {boolean} True si le combat existe toujours.
+     */
+    static isRunning(combat) {
+        if (!combat?.id) {
+            return false;
+        }
+        const combats = game.combats;
+        return typeof combats?.get !== "function" || Boolean(combats.get(combat.id));
     }
 
     /**

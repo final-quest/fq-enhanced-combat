@@ -1,7 +1,9 @@
 import DeathSave from "../domain/death-save.js";
+import EncounterOutcome from "../domain/encounter-outcome.js";
 import Experience from "../domain/experience.js";
 import Initiative from "../domain/initiative.js";
 import TurnTimer from "../domain/turn-timer.js";
+import OutcomeScreen from "../ui/outcome-screen.js";
 import {isLocalUserFirstActiveGM} from "../core/utils/gm.utils.js";
 
 /**
@@ -65,6 +67,45 @@ Hooks.on("dnd5e.damageActor", function (actor, _changes, _update, _userId) {
         return;
     }
     DeathSave.resolveDamage(actor);
+});
+
+/**
+ * Chute à 0 point de vie : la rencontre est-elle tranchée ? Tous les personnages à
+ * terre et elle est perdue — statut « mort » sur chacun d'eux, fin du combat et
+ * écran « Hors-jeu » ; tous les hostiles à terre et elle est gagnée. Voir
+ * `domain/encounter-outcome.js` pour la règle appliquée.
+ *
+ * Handler distinct de celui des jets de mort, bien que branché sur le même hook et
+ * posé juste après lui : les deux fonctionnalités s'activent séparément, et le sort
+ * du combattant qui tombe se règle avant celui de la rencontre entière.
+ *
+ * Le réglage et l'état du combattant sont lus avant le garde du MJ : un coup porté
+ * qui ne met personne à terre — c'est-à-dire presque tous — ne doit pas faire parler
+ * l'avertissement « aucun MJ connecté ».
+ */
+Hooks.on("dnd5e.damageActor", async function (actor, _changes, _update, _userId) {
+    if (!EncounterOutcome.isEnabled() || !DeathSave.isDown(actor)) {
+        return;
+    }
+    if (!isLocalUserFirstActiveGM()) {
+        return;
+    }
+    await EncounterOutcome.resolveDamage(actor);
+});
+
+/**
+ * Fin de rencontre tranchée : l'écran de l'issue, chez TOUT LE MONDE.
+ *
+ * Hors du garde du MJ, et c'est tout l'intérêt : `deleteCombat` se déclenche sur
+ * chaque client, et l'issue lui parvient dans les options de l'opération de
+ * suppression. Un combat que le MJ achève lui-même n'en porte aucune, et n'affiche
+ * donc rien.
+ */
+Hooks.on("deleteCombat", function (_combat, options, _userId) {
+    const outcome = EncounterOutcome.outcomeOfDeletion(options);
+    if (outcome) {
+        OutcomeScreen.show(outcome);
+    }
 });
 
 /**

@@ -9,6 +9,12 @@ globalThis.Hooks = {
     on: vi.fn(), once: vi.fn(), call: vi.fn(), callAll: vi.fn(),
 };
 
+// Les dispositions de jeton du noyau : la fin de rencontre reconnaît un hostile
+// à celle de son jeton, et non au type de son acteur.
+globalThis.CONST = {
+    TOKEN_DISPOSITIONS: {SECRET: -2, HOSTILE: -1, NEUTRAL: 0, FRIENDLY: 1}
+};
+
 globalThis.foundry = {
     utils: {
         debounce: (fn, delay) => {

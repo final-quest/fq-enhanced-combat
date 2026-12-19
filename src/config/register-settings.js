@@ -1,5 +1,6 @@
 import {I18N, MODULE_ID} from "../core/constants.js";
 import {DEATH_SAVE_SETTING, DELETE_NPC_TOKEN_SETTING} from "../domain/death-save.js";
+import {ENCOUNTER_OUTCOME_SETTING} from "../domain/encounter-outcome.js";
 import {AWARD_XP_SETTING} from "../domain/experience.js";
 import {ROLL_INITIATIVE_SETTING} from "../domain/initiative.js";
 import TurnTimer, {TURN_TIMER_DURATION_SETTING, TURN_TIMER_SETTING} from "../domain/turn-timer.js";
@@ -36,6 +37,17 @@ export function registerSettings() {
         // Désactivé par défaut : faire disparaître le corps d'un PNJ prive le MJ de
         // sa mise en scène et de son butin, et c'est le comportement d'avant ce
         // réglage — le jeton reste.
+        default: false
+    });
+
+    game.settings.register(MODULE_ID, ENCOUNTER_OUTCOME_SETTING, {
+        name: game.i18n.localize(`${I18N}.EncounterOutcomeSetting`),
+        hint: game.i18n.localize(`${I18N}.EncounterOutcomeSettingHint`),
+        scope: "world",
+        config: true,
+        type: Boolean,
+        // Désactivée par défaut : elle met fin au combat d'elle-même et tue toute la
+        // table d'un coup, ce doit être un choix explicite du MJ.
         default: false
     });
 

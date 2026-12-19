@@ -7,9 +7,10 @@ This module is the home of the combat features that grew inside the
 dnd5e rather than to Final Quest. Moved here, they can be used at any dnd5e
 table, without the Final Quest card battle system.
 
-> **Status: four features, all off by default.** Death saving throws and
-> automatic initiative came over from the FQ Card Engine; the turn timer and the
-> experience awarded for defeated creatures were written here. Features land one at a time — see [RELEASE.md](RELEASE.md) for
+> **Status: five features, all off by default.** Death saving throws and
+> automatic initiative came over from the FQ Card Engine; the turn timer, the
+> experience awarded for defeated creatures and the automatic encounter outcome
+> were written here. Features land one at a time — see [RELEASE.md](RELEASE.md) for
 > what each version adds.
 
 ## Requirements
@@ -41,7 +42,16 @@ changes how a fight is run, so it has to be the GM's explicit choice.
 | Turn timer | world | off | Counts down the turn of every combatant owned by a player and hands over to the next combatant when the time runs out. |
 | Turn duration (seconds) | world | 60 | How long a player's turn lasts. A new duration applies to the turn under way. |
 | Experience from defeated creatures | world | off | Every creature brought to 0 hit points during a fight pays the experience of its challenge rating into a pool held by the combat, and ending the fight splits that pool between the player characters still in it. Summoned minions award nothing. |
+| Automatic encounter outcome | world | off | Ends the fight as soon as one side is out of play and shows the outcome full screen to the whole table: defeat, the "Out of play" screen, when every character able to roll a death saving throw is at 0 hit points — each of them marked dead, their bodies staying on the scene; victory when every hostile creature is at 0 hit points or has already left the fight. An empty side settles nothing. |
 | Debug logs | client | off | Writes the module's debug messages to the browser console. |
+
+The encounter outcome is decided at the moment a combatant falls, because the
+fall rules remove a defeated NPC from the fight: a side counted later would look
+empty whether it had been beaten or had never existed. A hostile is recognised by
+its token disposition, so a friendly NPC never keeps the fight open and a
+character turned against the table counts as an enemy. The screen reaches every
+client without a socket — the outcome travels in the combat deletion options —
+and it is always dismissable, by the veil, its button or the escape key.
 
 The turn timer shows its countdown in the combat tracker, the same for everyone:
 the first active GM writes the turn's deadline to a combat flag, and every client
