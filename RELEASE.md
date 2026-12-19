@@ -1,3 +1,8 @@
+Update 3.1.0:
+    Chore:
+        - Version bump to 3.1.0, no change in the module itself: the 3.0.3 work was never published and its content is now carried by this release
+        - Version following FQ Card Engine and the rest of the FQ family: every FQ module is published together on the same number
+
 Update 3.0.2:
     Feat:
         - "Experience from defeated creatures" setting: every creature brought to 0 hit points during a fight pays the experience of its challenge rating into a pool held by the combat, and ending the fight splits that pool between the player characters still in it, through the dnd5e award application
@@ -9,6 +14,8 @@ Update 3.0.2:
         - No more dice thrown twice for the same combatant: roll passes are serialised, so two overlapping passes can no longer roll the same initiative, and a combatant that joins while the dice are rolling is picked up by the pass in progress
         - The initiative is rolled in the combat the combatant actually joined, instead of the scene's active encounter
         - The "no GM connected" warning is said once per batch instead of once per token
+    Chore:
+        - Foundry 14.371 and dnd5e 6.1.2 verified
 
 Update 3.0.1:
     Feat:

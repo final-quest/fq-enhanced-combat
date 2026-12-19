@@ -1,3 +1,24 @@
+v3.1.0:
+Chore :
+- Montée en 3.1.0, sans changement dans le module lui-même : la 3.0.3 n'a jamais été publiée et son contenu est porté par cette version
+- Version alignée sur fq-card-engine et le reste de la famille FQ : tous les modules FQ sont publiés ensemble sur le même numéro
+
+v3.0.2:
+Feat :
+- Réglage « Expérience des créatures vaincues » : toute créature mise à 0 point de vie pendant un combat verse l'expérience de son facteur de puissance dans une cagnotte portée par le combat, et la fin du combat la partage entre les personnages joueurs qui y sont encore, via l'application d'attribution de dnd5e
+- La cagnotte se remplit au moment de la chute et non à la fin du combat : une créature à 0 point de vie quitte le combat, et une somme faite sur les combattants restants ne verrait aucun des monstres tués
+- Chaque créature compte une fois, par son jeton : trente gobelins non liés sont trente victoires, un cadavre qui reçoit encore des dégâts n'en est pas une nouvelle, et un sbire invoqué n'en est jamais une
+- Désactivé par défaut, et indépendant du réglage des jets de sauvegarde contre la mort
+
+Fix :
+- Le jet d'initiative automatique ne lance plus une fois par combattant : ajouter tout un groupe de jetons au combat d'un coup ne déclenche plus qu'une seule passe de jets, qui sert tous les combattants encore sans initiative
+- Plus de dés lancés deux fois pour le même combattant : les passes sont sérialisées, deux passes qui se chevauchent ne peuvent plus lancer la même initiative, et un combattant qui entre pendant que les dés roulent est pris par la passe en cours
+- L'initiative est lancée dans le combat que le combattant a réellement rejoint, et non dans le combat actif de la scène
+- L'avertissement « aucun MJ connecté » est dit une fois par lot au lieu d'une fois par jeton
+
+Chore :
+- Support de la version Foundry 14.371 et DND5E 6.1.2
+
 v3.0.1:
 Feat :
 - Un combattant mis à 0 point de vie par des dégâts est résolu sur-le-champ, sans attendre son tour : un PNJ ou un sbire quitte le combat, et un personnage qui jouait son tour le voit s'achever
