@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
-import DeathSave, {DEATH_SAVE_SETTING, DELETE_NPC_TOKEN_SETTING} from "../../src/domain/death-save.js";
+import DeathSave, {DEATH_SAVE_SETTING, DELETE_NPC_TOKEN_SETTING, FALLEN_HOOK} from "../../src/domain/death-save.js";
 import {MODULE_ID} from "../../src/core/constants.js";
 
 /**
@@ -480,6 +480,89 @@ describe("DeathSave.resolveDamage — la chute à 0 point de vie sous les dégâ
         expect(await DeathSave.resolveTurnStart(combat)).toBe(true);
         expect(DeathSave.resolveDamage(actor, combat)).toBe(false);
         await vi.waitFor(() => expect(combat.nextTurn).toHaveBeenCalledTimes(1));
+    });
+});
+
+describe("DeathSave — le signal de la chute d'un PNJ ou d'un sbire", () => {
+
+    /**
+     * Les arguments avec lesquels le hook de la chute a été appelé, un par appel.
+     *
+     * @returns {object[]} Ce que chaque écouteur aurait reçu.
+     */
+    function fallen() {
+        return Hooks.callAll.mock.calls.filter(([hook]) => hook === FALLEN_HOOK).map(([, payload]) => payload);
+    }
+
+    beforeEach(() => {
+        Hooks.callAll.mockClear();
+    });
+
+    it("signale le sbire qui tombe sous les dégâts, avec son jeton qui va partir", () => {
+        const actor = makeActor({hp: 0, type: "character", minion: true});
+        const combat = makeCombat(actor);
+        giveTurnToSomeoneElse(combat);
+
+        DeathSave.resolveDamage(actor, combat);
+
+        expect(fallen()).toEqual([{token: combat.token, actor, minion: true, deleteToken: true}]);
+    });
+
+    it("signale le PNJ dont le corps reste, puis celui que le MJ fait retirer", () => {
+        const body = makeActor({hp: 0, type: "npc"});
+        const left = makeCombat(body);
+        DeathSave.resolveDamage(body, left);
+
+        setEnabled(true, {deleteNpcToken: true});
+        const removed = makeActor({hp: 0, type: "npc"});
+        const cleared = makeCombat(removed);
+        DeathSave.resolveDamage(removed, cleared);
+
+        expect(fallen()).toEqual([
+            {token: left.token, actor: body, minion: false, deleteToken: false},
+            {token: cleared.token, actor: removed, minion: false, deleteToken: true}
+        ]);
+    });
+
+    it("signale la chute AVANT le retrait : le jeton est encore là pour être habillé", () => {
+        const actor = makeActor({hp: 0, type: "npc", minion: true});
+        const combat = makeCombat(actor);
+
+        DeathSave.resolveDamage(actor, combat);
+
+        expect(fallen()).toHaveLength(1);
+        expect(combat.token.delete).not.toHaveBeenCalled();
+        expect(combat.combatant.delete).not.toHaveBeenCalled();
+    });
+
+    it("signale aussi le sbire à terre que le début de son tour dissipe", async () => {
+        const actor = makeActor({hp: 0, minion: true});
+        const combat = makeCombat(actor);
+
+        await DeathSave.resolveTurnStart(combat);
+
+        expect(fallen()).toEqual([{token: combat.token, actor, minion: true, deleteToken: true}]);
+    });
+
+    it("ne signale ni le personnage qui tombe, ni celui qui meurt : leur corps reste", async () => {
+        const downed = makeActor({hp: 0});
+        DeathSave.resolveDamage(downed, makeCombat(downed));
+
+        const dying = makeActor({hp: 0, failure: 2});
+        dying.rollDeathSave = vi.fn(async () => {
+            dying.system.attributes.death.failure = 3;
+        });
+        await DeathSave.resolveTurnStart(makeCombat(dying));
+
+        expect(fallen()).toEqual([]);
+    });
+
+    it("ne signale rien pour le PNJ qui ne figure pas dans le combat", () => {
+        const actor = makeActor({hp: 0, type: "npc"});
+
+        DeathSave.resolveDamage(actor, makeCombat(makeActor({hp: 10, type: "npc"})));
+
+        expect(fallen()).toEqual([]);
     });
 });
 

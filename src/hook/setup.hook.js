@@ -1,6 +1,6 @@
 import {MODULE_ID} from "../core/constants.js";
 import {info} from "../core/utils/log.utils.js";
-import DeathSave from "../domain/death-save.js";
+import DeathSave, {FALLEN_HOOK} from "../domain/death-save.js";
 import EncounterOutcome, {OUTCOME} from "../domain/encounter-outcome.js";
 import OutcomeScreen, {LEAVE_HOOK} from "../ui/outcome-screen.js";
 import TurnTimer from "../domain/turn-timer.js";
@@ -19,11 +19,14 @@ Hooks.once("setup", function () {
             /**
              * Jets de sauvegarde contre la mort. `skipsTurn` dit si le début de
              * tour d'un acteur est pris en charge ici : fq-card-engine s'en sert
-             * pour ne pas faire piocher un porteur à terre.
+             * pour ne pas faire piocher un porteur à terre. `fallenHook` donne le
+             * nom du hook appelé quand un PNJ ou un sbire tombe et quitte le
+             * combat, pour habiller sa chute avant que son jeton ne parte.
              */
             deathSave: {
                 isEnabled: () => DeathSave.isEnabled(),
-                skipsTurn: actor => DeathSave.skipsTurn(actor)
+                skipsTurn: actor => DeathSave.skipsTurn(actor),
+                fallenHook: FALLEN_HOOK
             },
 
             /**

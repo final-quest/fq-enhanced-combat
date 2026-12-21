@@ -80,6 +80,14 @@ The façade carries the module's identity; `api` carries one entry per feature �
 `turnTimer.remainingMs()` gives the time left on the current turn, or `null` when
 it is not timed.
 
+An NPC or a minion leaving the fight at 0 hit points calls the
+`fqEnhancedCombat.combatantFallen` hook with `{token, actor, minion,
+deleteToken}` as soon as the fall is announced, two seconds before the combatant
+is removed and — when `deleteToken` is set — its token deleted. It fires on the
+first active GM's client only, and is the place to dress the fall while the token
+is still there: FQ Card Engine plays its defeat animation on it. The same name is
+given by `api.deathSave.fallenHook`.
+
 ## Development
 
 ```bash

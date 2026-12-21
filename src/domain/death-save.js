@@ -24,6 +24,26 @@ export const DEATH_SAVE_SETTING = "DeathSaveOnTurnStart";
 export const DELETE_NPC_TOKEN_SETTING = "DeleteNpcTokenOnDeath";
 
 /**
+ * Hook appelé quand un PNJ ou un sbire tombé à 0 point de vie quitte le combat,
+ * à l'instant où sa chute est annoncée — donc AVANT le temps de lecture au bout
+ * duquel son combattant est retiré et, le cas échéant, son jeton supprimé.
+ *
+ * Son seul argument est `{token, actor, minion, deleteToken}` : le document du
+ * jeton, son acteur, s'il s'agit d'un sbire, et si le jeton va quitter la scène.
+ * C'est le signal sur lequel un autre module habille la chute tant que le jeton
+ * est encore là — fq-card-engine y joue son animation — sans que celui-ci n'ait à
+ * connaître ni Sequencer ni le moteur de cartes.
+ *
+ * Tiré sur le seul client qui résout la chute, le premier MJ actif : c'est à
+ * l'écouteur de diffuser ce qu'il veut montrer à la table.
+ *
+ * Nommé comme `LEAVE_HOOK` (voir `ui/outcome-screen.js`), espace de noms en tête.
+ *
+ * @type {string}
+ */
+export const FALLEN_HOOK = "fqEnhancedCombat.combatantFallen";
+
+/**
  * Ce que devient un combattant à 0 point de vie, aux deux moments où la question
  * se pose : quand des dégâts le mettent à terre, et au début de son tour.
  *
@@ -339,6 +359,9 @@ export default class DeathSave {
      * — un sbire ou un PNJ ordinaire. Le sbire emporte toujours son jeton, celui du
      * PNJ ne part que si le MJ l'a demandé : l'appelant tranche, pas cette méthode.
      *
+     * La chute est signalée par {@link FALLEN_HOOK} dès l'annonce : le temps de
+     * lecture qui précède le retrait est aussi celui de son habillage.
+     *
      * @param {Combat}    combat                - Le combat en cours.
      * @param {Combatant} combatant             - Le combattant à retirer.
      * @param {Actor}     actor                 - L'acteur qui quitte le combat.
@@ -351,6 +374,12 @@ export default class DeathSave {
      */
     static dismiss(combat, combatant, actor, {messageKey, deleteToken = false, passTurn = true} = {}) {
         DeathSave.announce(messageKey, actor, createInfo);
+        globalThis.Hooks?.callAll?.(FALLEN_HOOK, {
+            token: combatant?.token ?? null,
+            actor,
+            minion: DeathSave.isMinion(actor),
+            deleteToken
+        });
         DeathSave.resolveLater(combat, {combatant, deleteToken, passTurn});
         return true;
     }
