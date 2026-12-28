@@ -16,11 +16,11 @@ jobs:
     name: ESLint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - run: npm ci
@@ -30,19 +30,23 @@ jobs:
     name: Vitest
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - run: npm ci
 
       # Le reporter github-actions annote directement les tests en echec dans la PR.
+      # La couverture est mesuree au passage : sous le plancher pose dans
+      # vitest.config.mjs (`coverage.thresholds`), le job echoue.
       - name: Run tests
         run: >-
           npx vitest run
+          --coverage
+          --coverage.reporter=text-summary
           --reporter=default
           --reporter=github-actions
           --reporter=junit
@@ -50,7 +54,7 @@ jobs:
 
       - name: Upload JUnit report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results
           path: test-results.xml

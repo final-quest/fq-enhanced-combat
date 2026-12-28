@@ -18,6 +18,10 @@ Update 3.1.0:
         - A lost encounter no longer pays experience: the defeat deleted the combat with the whole table still in it, at 0 hit points, so the system shared the pool of every monster killed on the way between characters who are out of play. The fight's end now says under what circumstances it ends, and the pool dies with the combat
         - A combatant at 0 hit points no longer hands over the turn, nor removes itself, in a combat that ended during its two-second reading delay: a GM ending the fight at that moment used to leave an error in the console. A dispelled minion still takes its token away
     Chore:
+        - A typo in a variable name is now stopped by the linter. The `no-undef` rule is back on: the names the code may use without importing them — the browser's, Foundry's and dnd5e's — are declared in `eslint.config.js`, by hand and in short lists, since the full list of a browser's names would let `name`, `event` or `status` through. Any other free name fails the lint instead of failing in the middle of a game
+        - Test coverage has a floor. The CI now measures coverage on every push and fails under 87 % of statements and lines, 80 % of branches and 81 % of functions — one point under the figures of the day it was set — so coverage can no longer slide back unnoticed
+        - CI and release run on Node 24 — Node 20 has reached its end of life — and on the current major of the GitHub actions, which no longer run on the deprecated Node 20 runtime
+        - Development tools patched: the 9 `npm audit` alerts are gone (Vitest 4.1.12 and the libraries underneath). Nothing shipped in the module changes
         - Version held at 3.1.0: the 3.0.3 work was never published, so this release carries its content alongside the encounter outcome above
         - Version following FQ Card Engine and the rest of the FQ family: every FQ module is published together on the same number
 

@@ -20,9 +20,9 @@
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
-    "@vitest/coverage-v8": "4.1.10",
+    "@vitest/coverage-v8": "4.1.12",
     "eslint": "9.39.5",
     "jsdom": "29.1.1",
-    "vitest": "4.1.10"
+    "vitest": "4.1.12"
   }
 }
