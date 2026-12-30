@@ -1,5 +1,6 @@
 import {MODULE_ID} from "../core/constants.js";
 import DeathSave from "./death-save.js";
+import EncounterOutcome from "./encounter-outcome.js";
 import {debug, error} from "../core/utils/log.utils.js";
 
 /**
@@ -8,6 +9,35 @@ import {debug, error} from "../core/utils/log.utils.js";
  * @type {string}
  */
 export const AWARD_XP_SETTING = "AwardXpOnDefeat";
+
+/**
+ * Clé du réglage de monde qui amplifie l'expérience versée : la cagnotte du
+ * combat est multipliée par lui au moment du partage.
+ * @type {string}
+ */
+export const XP_MULTIPLIER_SETTING = "XpMultiplier";
+
+/**
+ * L'amplificateur d'une table qui n'a rien réglé : l'expérience du système,
+ * telle quelle.
+ * @type {number}
+ */
+export const DEFAULT_XP_MULTIPLIER = 1;
+
+/**
+ * Clé du réglage de monde qui ajoute une expérience fixe à CHAQUE créature
+ * vaincue, quel que soit son facteur de puissance.
+ * @type {string}
+ */
+export const XP_BONUS_SETTING = "XpBonusPerCreature";
+
+/**
+ * Le bonus d'une table qui n'a rien réglé : 100 points par créature, de quoi
+ * faire compter les plus petites — un rat géant passe de 25 à 125 — sans peser
+ * sur les grosses.
+ * @type {number}
+ */
+export const DEFAULT_XP_BONUS = 100;
 
 /**
  * Clé du drapeau de combat qui porte la cagnotte : `{pool, counted}`, le total
@@ -36,10 +66,27 @@ export const EXPERIENCE_FLAG = "experience";
  * vaut aucune expérience, et une créature absente du combat — la cagnotte est
  * celle du combat, un monstre abattu hors du tracker n'y verse pas.
  *
- * Les écritures du drapeau sont SÉRIALISÉES : une zone qui abat trois gobelins
- * appelle {@link Experience.collect} trois fois de suite, et trois
- * lectures-modifications-écritures concurrentes du même drapeau n'en garderaient
- * qu'une.
+ * La cagnotte est tenue EN MÉMOIRE d'abord, sur le client qui la verse, et le
+ * drapeau n'en est que la copie : il sert au MJ qui recharge sa page en plein
+ * combat. La raison est le dernier ennemi. Sa chute met fin à la rencontre (voir
+ * `domain/encounter-outcome.js`), le combat est supprimé dans le même souffle,
+ * et l'écriture du drapeau — un aller-retour avec le serveur — arrivait après la
+ * suppression : le dernier monstre abattu ne rapportait rien, et un combat
+ * contre un monstre seul ne payait pas du tout. Le compte en mémoire, lui, est
+ * fait sur-le-champ.
+ *
+ * Les écritures du drapeau restent SÉRIALISÉES : une zone qui abat trois
+ * gobelins appelle {@link Experience.collect} trois fois de suite, et chaque
+ * écriture doit emporter le compte du moment sans doubler la précédente.
+ *
+ * L'AMPLIFICATEUR (`XpMultiplier`) et le BONUS PAR CRÉATURE
+ * (`XpBonusPerCreature`) s'appliquent au partage et non à la cagnotte : elle
+ * reste l'expérience brute des créatures, et le MJ qui change un réglage en
+ * plein combat change ce que ce combat versera. Le bonus est là pour les
+ * PETITS : la table de dnd5e donne 25 points à un rat géant quand il en faut
+ * 300 pour le niveau 2, et un amplificateur assez fort pour corriger cela
+ * rendrait absurde un facteur de puissance 5. Un montant fixe par créature
+ * décuple le rat et ne change presque rien au troll.
  *
  * Tout se joue sur le client du premier MJ actif (voir `hook/combat.hook.js`) :
  * la cagnotte et les points d'expérience ne sont écrits qu'une fois.
@@ -54,12 +101,75 @@ export default class Experience {
     static #writes = Promise.resolve();
 
     /**
+     * Les cagnottes tenues en mémoire, par combat : celles que ce client a
+     * alimentées depuis qu'il est ouvert. Elles survivent à la suppression du
+     * combat — c'est tout leur intérêt, le partage ayant lieu après — et ne
+     * pèsent rien : deux nombres et une liste d'identités par combat joué.
+     * @type {Map<string|object, {pool: number, counted: string[]}>}
+     */
+    static #pouches = new Map();
+
+    /**
+     * Ce qui désigne un combat dans la mémoire : son identifiant, à défaut le
+     * document lui-même.
+     *
+     * @param {Combat} [combat] - Le combat désigné.
+     *
+     * @returns {string|object|null} Sa clé, ou null faute de combat.
+     */
+    static #keyOf(combat) {
+        return combat?.id ?? combat ?? null;
+    }
+
+    /**
      * Le réglage est-il actif dans ce monde ?
      *
      * @returns {boolean} True si l'expérience doit être versée en fin de combat.
      */
     static isEnabled() {
         return game.settings.get(MODULE_ID, AWARD_XP_SETTING) === true;
+    }
+
+    /**
+     * L'amplificateur d'expérience du monde.
+     *
+     * Jamais négatif, et jamais indéchiffrable : un réglage pas encore
+     * enregistré, vidé ou saisi de travers vaut 1 — l'expérience du système,
+     * telle quelle. Zéro est un choix : la table ne gagne rien des combats.
+     *
+     * @returns {number} L'amplificateur.
+     */
+    static multiplier() {
+        let raw;
+        try {
+            raw = game.settings.get(MODULE_ID, XP_MULTIPLIER_SETTING);
+        } catch {
+            return DEFAULT_XP_MULTIPLIER;
+        }
+        const value = typeof raw === "number" ? raw : Number.NaN;
+        return Number.isFinite(value) && value >= 0 ? value : DEFAULT_XP_MULTIPLIER;
+    }
+
+    /**
+     * Le bonus d'expérience que chaque créature vaincue ajoute à la sienne.
+     *
+     * Jamais négatif, et jamais indéchiffrable : un réglage pas encore
+     * enregistré, vidé ou saisi de travers vaut 0 — aucun bonus. Zéro et non la
+     * valeur par défaut : le MJ qui vide le champ dit qu'il n'en veut pas, et
+     * {@link DEFAULT_XP_BONUS} ne vaut que pour le monde qui n'y a pas touché,
+     * à qui Foundry la rend de lui-même.
+     *
+     * @returns {number} Le bonus par créature.
+     */
+    static bonus() {
+        let raw;
+        try {
+            raw = game.settings.get(MODULE_ID, XP_BONUS_SETTING);
+        } catch {
+            return 0;
+        }
+        const value = typeof raw === "number" ? raw : Number.NaN;
+        return Number.isFinite(value) && value >= 0 ? value : 0;
     }
 
     /**
@@ -109,9 +219,17 @@ export default class Experience {
     }
 
     /**
-     * La cagnotte d'un combat, lue sur les drapeaux et jamais par `getFlag` :
-     * comme le compte à rebours du tour, un objet nu suffit, et un combat qui
-     * vient d'être supprimé garde ses drapeaux en mémoire.
+     * La cagnotte d'un combat : le compte tenu en mémoire, à défaut celui du
+     * drapeau.
+     *
+     * Des deux, c'est le PLUS FOURNI qui fait foi — une cagnotte ne fait que
+     * grossir. La mémoire l'emporte presque toujours, puisqu'elle précède le
+     * drapeau ; le drapeau l'emporte pour le MJ qui vient de recharger sa page,
+     * ou qui reprend le combat d'un autre MJ.
+     *
+     * Le drapeau est lu nu et jamais par `getFlag` : comme le compte à rebours
+     * du tour, un objet suffit, et un combat qui vient d'être supprimé garde ses
+     * drapeaux en mémoire.
      *
      * @param {Combat} [combat] - Le combat interrogé.
      *
@@ -121,19 +239,21 @@ export default class Experience {
     static pouchOf(combat) {
         const flag = combat?.flags?.[MODULE_ID]?.[EXPERIENCE_FLAG];
         const pool = Number(flag?.pool);
-        return {
+        const written = {
             pool: Number.isFinite(pool) ? pool : 0,
             counted: Array.isArray(flag?.counted) ? flag.counted : []
         };
+        const held = Experience.#pouches.get(Experience.#keyOf(combat));
+        return held && held.counted.length >= written.counted.length ? held : written;
     }
 
     /**
      * Verse à la cagnotte l'expérience de la créature qui vient de tomber.
      *
-     * L'écriture prend la file : deux chutes simultanées écriraient sinon le même
-     * drapeau à partir de la même lecture, et la seconde effacerait la première.
-     * Un échec est journalisé sans être propagé — une cagnotte perdue ne doit pas
-     * emporter la résolution de la chute.
+     * Le compte est fait TOUT DE SUITE, en mémoire : c'est lui que le partage
+     * lira, et la fin du combat peut suivre dans la foulée. L'écriture du
+     * drapeau vient ensuite, dans sa file ; son échec est journalisé sans être
+     * propagé, et ne retire rien à la cagnotte.
      *
      * @param {Actor}  actor    - La créature tombée à 0 point de vie.
      * @param {Combat} [combat] - Le combat en cours.
@@ -141,17 +261,18 @@ export default class Experience {
      * @returns {Promise<boolean>} True si l'expérience a rejoint la cagnotte.
      */
     static collect(actor, combat = game.combat) {
+        if (!Experience.tally(actor, combat)) {
+            return Promise.resolve(false);
+        }
         Experience.#writes = Experience.#writes
-            .then(() => Experience.append(actor, combat))
-            .catch(e => {
-                error("expérience : la cagnotte n'a pas pu être tenue", e);
-                return false;
-            });
-        return Experience.#writes;
+            .then(() => Experience.persist(combat))
+            .catch(e => error("expérience : la cagnotte n'a pas pu être recopiée sur le combat", e));
+        return Experience.#writes.then(() => true);
     }
 
     /**
-     * L'écriture elle-même, appelée par {@link Experience.collect} dans sa file.
+     * Le compte lui-même, synchrone : la créature rejoint la cagnotte tenue en
+     * mémoire.
      *
      * Une créature déjà comptée ne verse pas une seconde fois : les dégâts qui
      * s'acharnent sur un cadavre repassent par là, et un monstre soigné puis
@@ -160,21 +281,89 @@ export default class Experience {
      * @param {Actor}  actor    - La créature tombée à 0 point de vie.
      * @param {Combat} [combat] - Le combat en cours.
      *
-     * @returns {Promise<boolean>} True si la cagnotte a été écrite.
+     * @returns {boolean} True si la cagnotte a grossi.
      */
-    static async append(actor, combat) {
+    static tally(actor, combat) {
         const xp = Experience.xpOf(actor);
         const id = Experience.identify(actor);
-        if (xp <= 0 || id == null || typeof combat?.setFlag !== "function") {
+        const key = Experience.#keyOf(combat);
+        if (xp <= 0 || id == null || key == null) {
             return false;
         }
         const {pool, counted} = Experience.pouchOf(combat);
         if (counted.includes(id)) {
             return false;
         }
-        await combat.setFlag(MODULE_ID, EXPERIENCE_FLAG, {pool: pool + xp, counted: [...counted, id]});
+        Experience.#pouches.set(key, {pool: pool + xp, counted: [...counted, id]});
         debug(`expérience : ${actor.name} verse ${xp} PX (cagnotte : ${pool + xp})`);
         return true;
+    }
+
+    /**
+     * Recopie la cagnotte sur le drapeau du combat, appelée par
+     * {@link Experience.collect} dans sa file.
+     *
+     * Rien n'est écrit sur un combat dont la fin de rencontre automatique vient
+     * de prononcer l'issue : il est supprimé dans le même souffle, et l'écriture
+     * arriverait sur un document disparu. C'est le cas du dernier ennemi de
+     * chaque rencontre — son expérience est déjà en mémoire, où le partage la
+     * lira.
+     *
+     * @param {Combat} [combat] - Le combat en cours.
+     *
+     * @returns {Promise<boolean>} True si le drapeau a été écrit.
+     */
+    static async persist(combat) {
+        if (typeof combat?.setFlag !== "function" || EncounterOutcome.isSettling(combat)) {
+            return false;
+        }
+        const {pool, counted} = Experience.pouchOf(combat);
+        await combat.setFlag(MODULE_ID, EXPERIENCE_FLAG, {pool, counted: [...counted]});
+        return true;
+    }
+
+    /**
+     * Ce que le combat verse en tout, réglages du monde compris : la cagnotte,
+     * plus le bonus de chaque créature comptée, le tout amplifié et arrondi —
+     * l'expérience d'une fiche dnd5e est un entier.
+     *
+     * Le bonus passe AVANT l'amplificateur : il dit ce que vaut une créature,
+     * l'amplificateur dit à quelle vitesse la table progresse. Un amplificateur
+     * à zéro ne verse donc rien, bonus ou pas.
+     *
+     * Seules les créatures de la cagnotte portent un bonus : un sbire invoqué,
+     * ou une créature dont l'expérience n'est pas chiffrée, n'y est pas entré et
+     * ne rapporte toujours rien.
+     *
+     * @param {Combat} [combat] - Le combat interrogé.
+     *
+     * @returns {number} L'expérience à partager, un entier jamais négatif.
+     */
+    static amountOf(combat) {
+        const {pool, counted} = Experience.pouchOf(combat);
+        const worth = pool + counted.length * Experience.bonus();
+        return Math.max(0, Math.round(worth * Experience.multiplier()));
+    }
+
+    /**
+     * Ce que le module verse, ou a versé, pour un combat GAGNÉ : zéro quand le
+     * réglage est éteint ou que personne n'est là pour toucher l'expérience,
+     * sinon {@link Experience.amountOf}.
+     *
+     * C'est la question que pose un autre module qui verse lui aussi de
+     * l'expérience et ne veut pas la payer deux fois (`api.experience.awardOf`) :
+     * FQ Arcades complète ce montant au lieu de le doubler. Elle se pose aussi
+     * bien avant qu'après la fin du combat, la cagnotte lui survivant.
+     *
+     * @param {Combat} [combat] - Le combat interrogé.
+     *
+     * @returns {number} L'expérience que le module partage pour ce combat.
+     */
+    static awardOf(combat) {
+        if (!Experience.isEnabled() || Experience.destinations(combat).length === 0) {
+            return 0;
+        }
+        return Experience.amountOf(combat);
     }
 
     /**
@@ -182,8 +371,11 @@ export default class Experience {
      * système dnd5e : c'est elle qui divise, écrit l'expérience de chacun et
      * publie le détail dans le chat.
      *
-     * La file des écritures est attendue d'abord : la créature abattue juste avant
-     * que le MJ ne ferme le combat doit figurer dans la cagnotte.
+     * La file des écritures est attendue d'abord : le drapeau du combat doit
+     * avoir fini de bouger avant que le système n'écrive sur les fiches.
+     *
+     * Le montant partagé est la cagnotte, le bonus de chaque créature et
+     * l'amplificateur du monde compris (voir {@link Experience.amountOf}).
      *
      * Une rencontre PERDUE ne paie rien, et la cagnotte disparaît avec le
      * combat : personne n'a survécu pour toucher l'expérience des monstres
@@ -210,8 +402,9 @@ export default class Experience {
             return false;
         }
         const {pool} = Experience.pouchOf(combat);
+        const amount = Experience.amountOf(combat);
         const destinations = Experience.destinations(combat);
-        if (pool <= 0 || destinations.length === 0) {
+        if (amount <= 0 || destinations.length === 0) {
             return false;
         }
         const award = globalThis.dnd5e?.applications?.Award;
@@ -219,9 +412,9 @@ export default class Experience {
             error("expérience : le système dnd5e n'expose pas Award.awardXP");
             return false;
         }
-        debug(`expérience : ${pool} PX partagés entre ${destinations.length} personnage(s)`);
+        debug(`expérience : ${amount} PX (cagnotte de ${pool}) partagés entre ${destinations.length} personnage(s)`);
         const results = new Map();
-        await award.awardXP(pool, destinations, {results});
+        await award.awardXP(amount, destinations, {results});
         award.displayAwardMessages?.(results);
         return true;
     }

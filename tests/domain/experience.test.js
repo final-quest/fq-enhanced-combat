@@ -1,13 +1,17 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
-import Experience, {AWARD_XP_SETTING, EXPERIENCE_FLAG} from "../../src/domain/experience.js";
+import Experience, {
+    AWARD_XP_SETTING, EXPERIENCE_FLAG, XP_BONUS_SETTING, XP_MULTIPLIER_SETTING
+} from "../../src/domain/experience.js";
+import EncounterOutcome from "../../src/domain/encounter-outcome.js";
 import {MODULE_ID} from "../../src/core/constants.js";
 
 /**
  * L'expérience des créatures vaincues se joue en deux temps : une cagnotte
  * alimentée à chaque chute, un partage à la fin du combat. Ce qui est tenu ici :
  * la cagnotte ne compte que les victoires, ne compte personne deux fois, ne perd
- * rien quand deux créatures tombent ensemble, et le partage passe par
- * l'application du système plutôt que par une écriture maison.
+ * rien quand deux créatures tombent ensemble — ni quand la dernière tombe et que
+ * le combat se referme sur elle —, et le partage passe par l'application du
+ * système plutôt que par une écriture maison, amplifié par le réglage du monde.
  */
 describe("Experience", () => {
 
@@ -57,8 +61,40 @@ describe("Experience", () => {
         };
     }
 
+    /**
+     * Règle l'amplificateur d'expérience du monde, le versement restant allumé.
+     *
+     * @param {*} value - Ce que le réglage rend.
+     *
+     * @returns {void}
+     */
+    function setMultiplier(value) {
+        game.settings.get = vi.fn((namespace, key) => {
+            if (namespace !== MODULE_ID) return undefined;
+            return key === XP_MULTIPLIER_SETTING ? value : key === AWARD_XP_SETTING;
+        });
+    }
+
+    /**
+     * Règle le bonus par créature du monde, et son amplificateur s'il est donné,
+     * le versement restant allumé.
+     *
+     * @param {*} bonus          - Ce que le réglage du bonus rend.
+     * @param {*} [multiplier]   - Ce que le réglage de l'amplificateur rend.
+     *
+     * @returns {void}
+     */
+    function setBonus(bonus, multiplier) {
+        game.settings.get = vi.fn((namespace, key) => {
+            if (namespace !== MODULE_ID) return undefined;
+            if (key === XP_BONUS_SETTING) return bonus;
+            return key === XP_MULTIPLIER_SETTING ? multiplier : key === AWARD_XP_SETTING;
+        });
+    }
+
     beforeEach(() => {
         vi.clearAllMocks();
+        EncounterOutcome.settledCombatId = null;
         game.settings.get = vi.fn((namespace, key) => namespace === MODULE_ID && key === AWARD_XP_SETTING);
         globalThis.dnd5e = {
             applications: {
@@ -151,14 +187,209 @@ describe("Experience", () => {
             await expect(Experience.collect(makeActor())).resolves.toBe(false);
         });
 
-        it("journalise l'échec d'une écriture sans le propager", async () => {
-            // Une cagnotte perdue ne doit pas emporter la résolution de la chute.
+        it("garde l'expérience quand l'écriture du drapeau échoue, sans propager l'échec", async () => {
+            // Le drapeau n'est que la copie de la cagnotte : son refus ne doit ni
+            // emporter la résolution de la chute, ni coûter l'expérience à la table.
             const broken = makeCombat();
             broken.setFlag = vi.fn(async () => {
                 throw new Error("drapeau refusé");
             });
 
-            await expect(Experience.collect(makeActor(), broken)).resolves.toBe(false);
+            await expect(Experience.collect(makeActor({xp: 50}), broken)).resolves.toBe(true);
+            expect(Experience.pouchOf(broken).pool).toBe(50);
+        });
+
+        it("compte la créature sur-le-champ, sans attendre l'écriture du drapeau", () => {
+            // Le dernier ennemi : le combat est supprimé dans le même souffle, et
+            // une cagnotte qui attendrait le retour du serveur le perdrait.
+            const slow = makeCombat([], 10);
+
+            Experience.collect(makeActor({xp: 200}), slow);
+
+            expect(Experience.pouchOf(slow).pool).toBe(200);
+            expect(slow.flags).toEqual({});
+        });
+
+        it("n'écrit plus sur un combat dont l'issue vient d'être prononcée", async () => {
+            // La fin de rencontre automatique supprime le combat : l'écriture
+            // partirait vers un document disparu. L'expérience, elle, est comptée.
+            const ending = {...makeCombat(), id: "combat-fini"};
+            EncounterOutcome.settledCombatId = "combat-fini";
+
+            await expect(Experience.collect(makeActor({xp: 450}), ending)).resolves.toBe(true);
+
+            expect(ending.setFlag).not.toHaveBeenCalled();
+            expect(Experience.pouchOf(ending).pool).toBe(450);
+        });
+
+        it("reprend la cagnotte du drapeau quand la mémoire n'en sait rien", async () => {
+            // Le MJ a rechargé sa page en plein combat : ce qui était écrit fait foi,
+            // et la chute suivante s'y ajoute.
+            const resumed = makeCombat();
+            resumed.flags[MODULE_ID] = {[EXPERIENCE_FLAG]: {pool: 300, counted: ["Token.1", "Token.2"]}};
+
+            await Experience.collect(makeActor({xp: 100, uuid: "Token.3"}), resumed);
+
+            expect(Experience.pouchOf(resumed)).toEqual({pool: 400, counted: ["Token.1", "Token.2", "Token.3"]});
+            expect(resumed.flags[MODULE_ID][EXPERIENCE_FLAG].pool).toBe(400);
+        });
+
+        it("préfère le drapeau quand il en sait plus que la mémoire", async () => {
+            // Un autre MJ a tenu le combat entre-temps : une cagnotte ne fait que
+            // grossir, la plus fournie des deux est la bonne.
+            const shared = makeCombat();
+            await Experience.collect(makeActor({xp: 100, uuid: "Token.1"}), shared);
+            shared.flags[MODULE_ID] = {[EXPERIENCE_FLAG]: {pool: 350, counted: ["Token.1", "Token.2", "Token.3"]}};
+
+            expect(Experience.pouchOf(shared).pool).toBe(350);
+        });
+    });
+
+    describe("multiplier", () => {
+        it("vaut 1 quand rien n'est réglé", () => {
+            expect(Experience.multiplier()).toBe(1);
+        });
+
+        it("rend l'amplificateur du monde", () => {
+            setMultiplier(4);
+
+            expect(Experience.multiplier()).toBe(4);
+        });
+
+        it("accepte zéro : la table ne gagne rien des combats", () => {
+            setMultiplier(0);
+
+            expect(Experience.multiplier()).toBe(0);
+        });
+
+        it("tient pour 1 une valeur négative, vide ou illisible", () => {
+            for (const value of [-2, null, undefined, "4", Number.NaN, Infinity]) {
+                setMultiplier(value);
+
+                expect(Experience.multiplier()).toBe(1);
+            }
+        });
+
+        it("ne lève pas quand le réglage n'est pas encore enregistré", () => {
+            game.settings.get = vi.fn(() => {
+                throw new Error("réglage inconnu");
+            });
+
+            expect(Experience.multiplier()).toBe(1);
+        });
+    });
+
+    describe("bonus", () => {
+        it("vaut 0 quand le réglage ne se lit pas", () => {
+            // La valeur par défaut, elle, est rendue par Foundry au monde qui n'a
+            // touché à rien : elle se vérifie à l'enregistrement du réglage.
+            expect(Experience.bonus()).toBe(0);
+        });
+
+        it("rend le bonus du monde", () => {
+            setBonus(200);
+
+            expect(Experience.bonus()).toBe(200);
+        });
+
+        it("tient pour 0 une valeur négative, vide ou illisible", () => {
+            for (const value of [-50, null, undefined, "200", Number.NaN, Infinity]) {
+                setBonus(value);
+
+                expect(Experience.bonus()).toBe(0);
+            }
+        });
+
+        it("ne lève pas quand le réglage n'est pas encore enregistré", () => {
+            game.settings.get = vi.fn(() => {
+                throw new Error("réglage inconnu");
+            });
+
+            expect(Experience.bonus()).toBe(0);
+        });
+    });
+
+    describe("amountOf", () => {
+        it("ajoute le bonus à chaque créature de la cagnotte", async () => {
+            // Le but du réglage : un rat géant et un acolyte, 75 points à eux deux,
+            // en rapportent 475 — de quoi passer le niveau 2 dès le premier combat.
+            const fought = makeCombat();
+            await Experience.collect(makeActor({xp: 25, uuid: "Token.rat"}), fought);
+            await Experience.collect(makeActor({xp: 50, uuid: "Token.acolyte"}), fought);
+            setBonus(200);
+
+            expect(Experience.amountOf(fought)).toBe(475);
+        });
+
+        it("pèse peu sur une grosse créature", async () => {
+            const fought = makeCombat();
+            await Experience.collect(makeActor({xp: 1800, uuid: "Token.troll"}), fought);
+            setBonus(200);
+
+            expect(Experience.amountOf(fought)).toBe(2000);
+        });
+
+        it("passe avant l'amplificateur, qui multiplie le tout", async () => {
+            const fought = makeCombat();
+            await Experience.collect(makeActor({xp: 25, uuid: "Token.rat"}), fought);
+            setBonus(200, 2);
+
+            expect(Experience.amountOf(fought)).toBe(450);
+        });
+
+        it("ne verse rien, bonus ou pas, quand l'amplificateur est à zéro", async () => {
+            const fought = makeCombat();
+            await Experience.collect(makeActor({xp: 25, uuid: "Token.rat"}), fought);
+            setBonus(200, 0);
+
+            expect(Experience.amountOf(fought)).toBe(0);
+        });
+
+        it("ne donne pas de bonus à qui n'entre pas dans la cagnotte", async () => {
+            // Le sbire invoqué et la créature sans expérience chiffrée ne sont pas
+            // des victoires : le bonus ne les rachète pas.
+            const fought = makeCombat();
+            await Experience.collect(makeActor({summoner: "acteur-invocateur", uuid: "Token.sbire"}), fought);
+            await Experience.collect(makeActor({xp: null, uuid: "Token.chariot"}), fought);
+            setBonus(200);
+
+            expect(Experience.amountOf(fought)).toBe(0);
+        });
+
+        it("compte le bonus sur une cagnotte relue du drapeau", () => {
+            const resumed = makeCombat();
+            resumed.flags[MODULE_ID] = {[EXPERIENCE_FLAG]: {pool: 75, counted: ["Token.1", "Token.2"]}};
+            setBonus(200);
+
+            expect(Experience.amountOf(resumed)).toBe(475);
+        });
+    });
+
+    describe("awardOf", () => {
+        const hero = () => makeActor({type: "character", uuid: "Actor.hero"});
+
+        it("rend la cagnotte amplifiée, arrondie", async () => {
+            const fought = makeCombat([hero()]);
+            await Experience.collect(makeActor({xp: 25}), fought);
+            setMultiplier(2.5);
+
+            expect(Experience.amountOf(fought)).toBe(63);
+            expect(Experience.awardOf(fought)).toBe(63);
+        });
+
+        it("rend zéro quand le versement est éteint", async () => {
+            const fought = makeCombat([hero()]);
+            await Experience.collect(makeActor({xp: 25}), fought);
+            game.settings.get = vi.fn(() => false);
+
+            expect(Experience.awardOf(fought)).toBe(0);
+        });
+
+        it("rend zéro quand aucun personnage n'est là pour toucher l'expérience", async () => {
+            const fought = makeCombat([makeActor()]);
+            await Experience.collect(makeActor({xp: 25, uuid: "Token.2"}), fought);
+
+            expect(Experience.awardOf(fought)).toBe(0);
         });
     });
 
@@ -258,6 +489,50 @@ describe("Experience", () => {
 
             expect(dnd5e.applications.Award.awardXP)
                 .toHaveBeenCalledWith(700, expect.any(Array), expect.any(Object));
+        });
+
+        it("verse le dernier ennemi, dont la chute a refermé le combat", async () => {
+            // Le cas qui ne payait rien : un monstre seul, abattu, la rencontre
+            // gagnée dans le même souffle. Son drapeau n'est jamais écrit — le
+            // combat disparaît — et c'est la cagnotte en mémoire qui est partagée.
+            const won = {...makeCombat([makeActor({type: "character", uuid: "Actor.hero"})]), id: "combat-gagne"};
+            EncounterOutcome.settledCombatId = "combat-gagne";
+
+            Experience.collect(makeActor({xp: 200, uuid: "Token.seul"}), won);
+            await expect(Experience.payout(won)).resolves.toBe(true);
+
+            expect(won.setFlag).not.toHaveBeenCalled();
+            expect(dnd5e.applications.Award.awardXP)
+                .toHaveBeenCalledWith(200, expect.any(Array), expect.any(Object));
+        });
+
+        it("amplifie la cagnotte par le réglage du monde", async () => {
+            const {ended, heroes} = makeEndedCombat(75);
+            setMultiplier(4);
+
+            await expect(Experience.payout(ended)).resolves.toBe(true);
+
+            expect(dnd5e.applications.Award.awardXP)
+                .toHaveBeenCalledWith(300, heroes, {results: expect.any(Map)});
+        });
+
+        it("verse le bonus de chaque créature vaincue", async () => {
+            const {ended, heroes} = makeEndedCombat(75);
+            setBonus(200);
+
+            await expect(Experience.payout(ended)).resolves.toBe(true);
+
+            // Une seule créature comptée dans ce combat : 75 + 200.
+            expect(dnd5e.applications.Award.awardXP)
+                .toHaveBeenCalledWith(275, heroes, {results: expect.any(Map)});
+        });
+
+        it("ne verse rien quand l'amplificateur est à zéro", async () => {
+            const {ended} = makeEndedCombat(600);
+            setMultiplier(0);
+
+            await expect(Experience.payout(ended)).resolves.toBe(false);
+            expect(dnd5e.applications.Award.awardXP).not.toHaveBeenCalled();
         });
 
         it("ne casse pas si le système n'expose pas son application d'attribution", async () => {

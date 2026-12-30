@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {MODULE_ID} from "../../src/core/constants.js";
 import {AWARD_XP_SETTING} from "../../src/domain/experience.js";
-import {OUTCOME, OUTCOME_OPTION} from "../../src/domain/encounter-outcome.js";
+import {ENCOUNTER_OUTCOME_SETTING, OUTCOME, OUTCOME_OPTION} from "../../src/domain/encounter-outcome.js";
 
 /**
  * Le câblage des hooks de combat.
@@ -89,5 +89,71 @@ describe("deleteCombat — le versement de la cagnotte", () => {
         await endCombat({});
 
         expect(payout.mock.calls[0][1]).toEqual({lost: false});
+    });
+});
+
+describe("dnd5e.damageActor — le dernier ennemi d'une rencontre", () => {
+
+    /**
+     * Un combat à un héros debout et un monstre seul, qui vient de tomber.
+     *
+     * Sa suppression rejoue `deleteCombat` chez les handlers, comme Foundry le
+     * fait une fois le serveur revenu — et `setFlag` refuse d'écrire sur un
+     * combat supprimé, comme lui.
+     *
+     * @returns {{combat: object, monster: object, hero: object}} Le combat et ses deux acteurs.
+     */
+    function lastStand() {
+        const hero = {type: "character", uuid: "Actor.hero", name: "Héroïne", flags: {},
+            system: {attributes: {hp: {value: 12}}, details: {}}};
+        const monster = {type: "npc", uuid: "Scene.s.Token.t.Actor.ogre", name: "Ogre", flags: {},
+            system: {attributes: {hp: {value: 0}}, details: {xp: {value: 450}}}};
+        let deleted = false;
+        const combat = {
+            id: "combat-ogre",
+            flags: {},
+            combatants: [
+                {actor: hero, token: {disposition: globalThis.CONST.TOKEN_DISPOSITIONS.FRIENDLY}},
+                {actor: monster, token: {disposition: globalThis.CONST.TOKEN_DISPOSITIONS.HOSTILE}}
+            ],
+            setFlag: vi.fn(async () => {
+                if (deleted) throw new Error("le combat n'existe plus");
+            }),
+            delete: vi.fn(async options => {
+                deleted = true;
+                for (const handler of handlers.deleteCombat ?? []) {
+                    await handler(combat, options, "gm1");
+                }
+            })
+        };
+        return {combat, monster, hero};
+    }
+
+    beforeEach(async () => {
+        vi.resetModules();
+        await branch();
+        // Les deux réglages qu'une table d'arcade allume ensemble : l'expérience
+        // des créatures vaincues, et la fin de rencontre automatique.
+        game.settings.get = vi.fn((namespace, key) =>
+            namespace === MODULE_ID && [AWARD_XP_SETTING, ENCOUNTER_OUTCOME_SETTING].includes(key) ? true : undefined);
+        globalThis.dnd5e = {
+            applications: {Award: {awardXP: vi.fn(async () => undefined), displayAwardMessages: vi.fn()}}
+        };
+    });
+
+    it("verse son expérience, alors que sa chute referme le combat", async () => {
+        // Le défaut d'origine : la victoire supprimait le combat avant que le
+        // drapeau de la cagnotte ne soit écrit, et le dernier monstre abattu — le
+        // seul, ici — ne rapportait rien.
+        const {combat, monster, hero} = lastStand();
+        game.combat = combat;
+
+        await Promise.all(handlers["dnd5e.damageActor"].map(handler => handler(monster, {}, {}, "gm1")));
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(combat.delete).toHaveBeenCalledWith({[OUTCOME_OPTION]: OUTCOME.VICTORY});
+        expect(combat.setFlag).not.toHaveBeenCalled();
+        expect(dnd5e.applications.Award.awardXP).toHaveBeenCalledTimes(1);
+        expect(dnd5e.applications.Award.awardXP).toHaveBeenCalledWith(450, [hero], {results: expect.any(Map)});
     });
 });

@@ -163,6 +163,12 @@ Hooks.on("createCombatant", function (combatant, _data, _options) {
  * créature à 0 point de vie quitte le combat, et une somme faite à la fin sur les
  * combattants restants ne verrait plus aucun des monstres abattus.
  *
+ * Posé APRÈS le handler de la fin de rencontre, et l'ordre compte : quand la
+ * chute est celle du dernier ennemi, l'issue est déjà prononcée au moment où la
+ * cagnotte est relevée, et elle sait qu'il n'y a plus à écrire sur un combat qui
+ * se referme. Le compte, lui, est fait en mémoire sur-le-champ — c'est là que
+ * le partage le lira.
+ *
  * Handler distinct de celui des jets de mort, bien que branché sur le même hook :
  * les deux fonctionnalités s'activent séparément, et l'expérience doit être
  * relevée même quand la mort automatique est éteinte.

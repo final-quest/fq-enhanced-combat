@@ -314,6 +314,30 @@ describe("EncounterOutcome.resolveDamage", () => {
     });
 });
 
+describe("EncounterOutcome.isSettling", () => {
+    it("dit vrai dès que l'issue du combat est prononcée, avant sa suppression", async () => {
+        const last = foe({hp: 0});
+        const combat = makeCombat([hero({hp: 9}), last]);
+        // La suppression n'aboutit pas : la question se pose pendant qu'elle court.
+        combat.delete = vi.fn(() => new Promise(() => undefined));
+
+        expect(EncounterOutcome.isSettling(combat)).toBe(false);
+        EncounterOutcome.resolveDamage(last.actor, combat);
+
+        expect(EncounterOutcome.isSettling(combat)).toBe(true);
+    });
+
+    it("ne confond pas un autre combat, ni un combat sans identifiant", async () => {
+        const last = foe({hp: 0});
+        const combat = makeCombat([hero({hp: 9}), last]);
+        await EncounterOutcome.resolveDamage(last.actor, combat);
+
+        expect(EncounterOutcome.isSettling(makeCombat([]))).toBe(false);
+        expect(EncounterOutcome.isSettling({})).toBe(false);
+        expect(EncounterOutcome.isSettling(undefined)).toBe(false);
+    });
+});
+
 describe("EncounterOutcome.outcomeOfDeletion", () => {
     it("rend l'issue portée par les options de suppression", () => {
         expect(EncounterOutcome.outcomeOfDeletion({[OUTCOME_OPTION]: OUTCOME.VICTORY}))

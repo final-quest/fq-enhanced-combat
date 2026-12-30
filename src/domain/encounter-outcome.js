@@ -264,6 +264,22 @@ export default class EncounterOutcome {
     }
 
     /**
+     * L'issue de ce combat vient-elle d'être prononcée ?
+     *
+     * Vrai dès l'instant où elle l'est, avant même que le combat ne soit
+     * supprimé : c'est ce que demande celui qui s'apprêtait à écrire sur le
+     * combat et n'a plus à le faire — la cagnotte d'expérience, dont le drapeau
+     * partirait vers un document en train de disparaître.
+     *
+     * @param {Combat} [combat] - Le combat interrogé.
+     *
+     * @returns {boolean} True si ce combat est en train de se refermer sur son issue.
+     */
+    static isSettling(combat) {
+        return combat?.id != null && combat.id === EncounterOutcome.settledCombatId;
+    }
+
+    /**
      * Pose le statut « mort » sur tous les personnages de la rencontre perdue.
      *
      * En surcouche (`overlay`), comme le fait la mort d'un personnage isolé :

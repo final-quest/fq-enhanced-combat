@@ -2,6 +2,7 @@ import {MODULE_ID} from "../core/constants.js";
 import {info} from "../core/utils/log.utils.js";
 import DeathSave, {FALLEN_HOOK} from "../domain/death-save.js";
 import EncounterOutcome, {OUTCOME} from "../domain/encounter-outcome.js";
+import Experience from "../domain/experience.js";
 import OutcomeScreen, {LEAVE_HOOK} from "../ui/outcome-screen.js";
 import TurnTimer from "../domain/turn-timer.js";
 
@@ -51,6 +52,13 @@ Hooks.once("setup", function () {
              * lisible par tous les clients, l'échéance étant partagée par un
              * drapeau du combat.
              */
+            experience: {
+                isEnabled: () => Experience.isEnabled(),
+                multiplier: () => Experience.multiplier(),
+                bonus: () => Experience.bonus(),
+                awardOf: combat => Experience.awardOf(combat)
+            },
+
             turnTimer: {
                 isEnabled: () => TurnTimer.isEnabled(),
                 remainingMs: (combat = game.combat) => TurnTimer.remainingMs(combat)

@@ -1,7 +1,9 @@
 import {I18N, MODULE_ID} from "../core/constants.js";
 import {DEATH_SAVE_SETTING, DELETE_NPC_TOKEN_SETTING} from "../domain/death-save.js";
 import {ENCOUNTER_OUTCOME_SETTING} from "../domain/encounter-outcome.js";
-import {AWARD_XP_SETTING} from "../domain/experience.js";
+import {
+    AWARD_XP_SETTING, DEFAULT_XP_BONUS, DEFAULT_XP_MULTIPLIER, XP_BONUS_SETTING, XP_MULTIPLIER_SETTING
+} from "../domain/experience.js";
 import {ROLL_INITIATIVE_SETTING} from "../domain/initiative.js";
 import TurnTimer, {TURN_TIMER_DURATION_SETTING, TURN_TIMER_SETTING} from "../domain/turn-timer.js";
 
@@ -98,6 +100,36 @@ export function registerSettings() {
         // Désactivée par défaut : verser l'expérience d'office change la façon de
         // faire progresser la table, ce doit être un choix explicite du MJ.
         default: false
+    });
+
+    // Affine le réglage précédent, dont il dépend : sans expérience versée, il n'y
+    // a rien à amplifier.
+    game.settings.register(MODULE_ID, XP_MULTIPLIER_SETTING, {
+        name: game.i18n.localize(`${I18N}.XpMultiplierSetting`),
+        hint: game.i18n.localize(`${I18N}.XpMultiplierSettingHint`),
+        scope: "world",
+        config: true,
+        type: Number,
+        // Un champ libre et non une réglette : ×1,5 comme ×12 sont des choix de
+        // table, et une borne haute serait arbitraire. Une valeur négative ou
+        // illisible est tenue pour 1 à la lecture (voir `Experience.multiplier`).
+        // 1 par défaut : l'expérience du système, telle quelle.
+        default: DEFAULT_XP_MULTIPLIER
+    });
+
+    // Affine lui aussi l'expérience versée : un montant fixe par créature, pour
+    // que les petites comptent au début d'une campagne.
+    game.settings.register(MODULE_ID, XP_BONUS_SETTING, {
+        name: game.i18n.localize(`${I18N}.XpBonusSetting`),
+        hint: game.i18n.localize(`${I18N}.XpBonusSettingHint`),
+        scope: "world",
+        config: true,
+        type: Number,
+        // Un champ libre, comme l'amplificateur : le bon montant dépend du rythme
+        // que la table veut. Une valeur négative ou illisible est tenue pour 0 à
+        // la lecture (voir `Experience.bonus`). 100 par défaut : c'est ce qui manque
+        // aux petites créatures de dnd5e pour compter aux premiers niveaux.
+        default: DEFAULT_XP_BONUS
     });
 
     game.settings.register(MODULE_ID, "Debug", {
